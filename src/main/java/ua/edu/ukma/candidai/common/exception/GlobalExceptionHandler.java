@@ -2,6 +2,7 @@ package ua.edu.ukma.candidai.common.exception;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -89,9 +90,18 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
+        return buildBadRequest(ex.getMessage());
+    }
+
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail handlePropertyReference(PropertyReferenceException ex) {
+        return buildBadRequest(ex.getMessage());
+    }
+
+    private ProblemDetail buildBadRequest(String detail) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST,
-                ex.getMessage()
+                detail
         );
         problemDetail.setTitle("Bad Request");
         problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/bad-request"));

@@ -1,0 +1,259 @@
+package ua.edu.ukma.candidai.assessment;
+
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import ua.edu.ukma.candidai.assessment.dto.AiAnalysisHistoryItem;
+import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisPayload;
+import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
+import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
+import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
+
+public final class AssessmentTestResources {
+
+    public static final UUID SAMPLE_RECORD_ID = UUID.fromString("00000000-0000-0000-0000-000000000201");
+    public static final UUID SAMPLE_APP_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    public static final UUID SAMPLE_VACANCY_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
+    public static final Instant FIXED_TIME = Instant.parse("2026-12-01T10:30:00Z");
+    public static final int SAMPLE_VISION_SCORE = 91;
+    public static final long SAMPLE_PROCESSING_TIME_MS = 420L;
+    public static final int OVERSIZED_BYTES_LENGTH = (10 * 1024 * 1024) + 1;
+    public static final byte[] SAMPLE_IMAGE_BYTES = "fake-image-binary-payload".getBytes(StandardCharsets.UTF_8);
+
+    private AssessmentTestResources() {
+    }
+
+    public static MockMultipartFile aValidPngFile() {
+        return new MockMultipartFile(
+                "file",
+                "aws-certificate.png",
+                MediaType.IMAGE_PNG_VALUE,
+                SAMPLE_IMAGE_BYTES
+        );
+    }
+
+    public static MockMultipartFile aValidJpegFile() {
+        return new MockMultipartFile(
+                "file",
+                "diploma-scan.jpg",
+                MediaType.IMAGE_JPEG_VALUE,
+                SAMPLE_IMAGE_BYTES
+        );
+    }
+
+    public static MockMultipartFile aValidWebpFile() {
+        return new MockMultipartFile(
+                "file",
+                "portfolio.webp",
+                "image/webp",
+                SAMPLE_IMAGE_BYTES
+        );
+    }
+
+    public static MockMultipartFile anOversizedPngFile() {
+        return new MockMultipartFile(
+                "file",
+                "too-large.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[OVERSIZED_BYTES_LENGTH]
+        );
+    }
+
+    public static MockMultipartFile anEmptyPngFile() {
+        return new MockMultipartFile(
+                "file",
+                "empty.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[0]
+        );
+    }
+
+    public static MockMultipartFile anUnsupportedPdfFile() {
+        return new MockMultipartFile(
+                "file",
+                "resume.pdf",
+                MediaType.APPLICATION_PDF_VALUE,
+                SAMPLE_IMAGE_BYTES
+        );
+    }
+
+    public static String aValidVisionPayloadJson() {
+        return """
+                {
+                  "documentCategory": "CERTIFICATE",
+                  "matchingScore": 91,
+                  "summary": "Verified AWS Certified Solutions Architect credential matching backend cloud needs.",
+                  "keySkills": ["AWS", "Spring AI", "PostgreSQL"],
+                  "recommendation": "PROCEED_TO_INTERVIEW",
+                  "fallback": false
+                }
+                """;
+    }
+
+    public static DocumentAnalysisPayload aCompletedDocumentPayload() {
+        return new DocumentAnalysisPayload(
+                "CERTIFICATE",
+                SAMPLE_VISION_SCORE,
+                "Verified AWS Certified Solutions Architect credential matching backend cloud needs.",
+                List.of("AWS", "Spring AI", "PostgreSQL"),
+                "PROCEED_TO_INTERVIEW",
+                false
+        );
+    }
+
+    public static DocumentAnalysisResult aCompletedDocumentResult() {
+        return new DocumentAnalysisResult(
+                SAMPLE_RECORD_ID,
+                null,
+                null,
+                "aws-certificate.png",
+                MediaType.IMAGE_PNG_VALUE,
+                AiAnalysisStatus.COMPLETED,
+                aCompletedDocumentPayload(),
+                null,
+                SAMPLE_PROCESSING_TIME_MS,
+                FIXED_TIME
+        );
+    }
+
+    public static DocumentAnalysisResult aFallbackDocumentResult(String fileName, String contentType, String errorMsg) {
+        return new DocumentAnalysisResult(
+                SAMPLE_RECORD_ID,
+                null,
+                null,
+                fileName,
+                contentType,
+                AiAnalysisStatus.FALLBACK,
+                DocumentAnalysisPayload.createFallback(),
+                errorMsg,
+                SAMPLE_PROCESSING_TIME_MS,
+                FIXED_TIME
+        );
+    }
+
+    public static AiAnalysisHistoryItem aVisionHistoryItem() {
+        return new AiAnalysisHistoryItem(
+                SAMPLE_RECORD_ID,
+                null,
+                null,
+                "aws-certificate.png",
+                MediaType.IMAGE_PNG_VALUE,
+                AiAnalysisStatus.COMPLETED,
+                SAMPLE_VISION_SCORE,
+                true,
+                "Verified AWS Certified Solutions Architect credential matching backend cloud needs.",
+                "CERTIFICATE",
+                "PROCEED_TO_INTERVIEW",
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of("AWS", "Spring AI", "PostgreSQL"),
+                null,
+                SAMPLE_PROCESSING_TIME_MS,
+                FIXED_TIME
+        );
+    }
+
+    public static AiAnalysisRecord anExpectedCompletedVisionRecord() {
+        return AiAnalysisRecord.builder()
+                .id(SAMPLE_RECORD_ID)
+                .fileName("aws-certificate.png")
+                .contentType(MediaType.IMAGE_PNG_VALUE)
+                .status(AiAnalysisStatus.COMPLETED)
+                .matchingScore(SAMPLE_VISION_SCORE)
+                .passed(true)
+                .summary("Verified AWS Certified Solutions Architect credential matching backend cloud needs.")
+                .category("CERTIFICATE")
+                .recommendation("PROCEED_TO_INTERVIEW")
+                .strengths(List.of())
+                .weaknesses(List.of())
+                .suggestedQuestions(List.of())
+                .extractedHighlights(List.of("AWS", "Spring AI", "PostgreSQL"))
+                .processingTimeMs(SAMPLE_PROCESSING_TIME_MS)
+                .createdAt(FIXED_TIME)
+                .build();
+    }
+
+    public static AiAnalysisRecord anExpectedFallbackVisionRecord(
+            String fileName,
+            String contentType,
+            String errorMessage
+    ) {
+        DocumentAnalysisPayload fallback = DocumentAnalysisPayload.createFallback();
+        return AiAnalysisRecord.builder()
+                .id(SAMPLE_RECORD_ID)
+                .fileName(fileName)
+                .contentType(contentType)
+                .status(AiAnalysisStatus.FALLBACK)
+                .matchingScore(fallback.matchingScore())
+                .passed(false)
+                .summary(fallback.summary())
+                .category(fallback.documentCategory())
+                .recommendation(fallback.recommendation())
+                .strengths(List.of())
+                .weaknesses(List.of())
+                .suggestedQuestions(List.of())
+                .extractedHighlights(List.of())
+                .errorMessage(errorMessage)
+                .processingTimeMs(SAMPLE_PROCESSING_TIME_MS)
+                .createdAt(FIXED_TIME)
+                .build();
+    }
+
+    public static ProblemDetail expectedBadRequestProblemDetail(String detail, String instancePath) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        problemDetail.setTitle("Bad Request");
+        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/bad-request"));
+        problemDetail.setInstance(URI.create(instancePath));
+        problemDetail.setProperty("timestamp", FIXED_TIME);
+        return problemDetail;
+    }
+
+    public static ProblemDetail expectedNotFoundProblemDetail(String detail, String instancePath) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, detail);
+        problemDetail.setTitle("Resource Not Found");
+        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/not-found"));
+        problemDetail.setInstance(URI.create(instancePath));
+        problemDetail.setProperty("timestamp", FIXED_TIME);
+        return problemDetail;
+    }
+
+    public static <T> T parseResponse(ObjectMapper objectMapper, MvcResult result, Class<T> clazz) throws Exception {
+        return objectMapper.readValue(result.getResponse().getContentAsString(), clazz);
+    }
+
+    public static ProblemDetail parseProblemDetail(ObjectMapper objectMapper, MvcResult result) throws Exception {
+        return objectMapper.readValue(result.getResponse().getContentAsString(), ProblemDetail.class);
+    }
+
+    public static <T> List<T> parsePagedContent(
+            ObjectMapper objectMapper,
+            MvcResult result,
+            Class<T> elementType
+    ) throws Exception {
+        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
+        JsonNode contentNode = root.get("content");
+        return objectMapper.treeToValue(
+                contentNode,
+                objectMapper.getTypeFactory().constructCollectionType(List.class, elementType)
+        );
+    }
+
+    public static long parseTotalElements(ObjectMapper objectMapper, MvcResult result) throws Exception {
+        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
+        JsonNode pageNode = root.get("page");
+        if (pageNode != null && pageNode.has("totalElements")) {
+            return pageNode.get("totalElements").asLong();
+        }
+        return root.get("totalElements").asLong();
+    }
+}

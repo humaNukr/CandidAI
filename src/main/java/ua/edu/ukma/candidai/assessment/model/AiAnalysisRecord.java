@@ -30,7 +30,7 @@ import ua.edu.ukma.candidai.assessment.dto.ScreeningStatus;
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class AiAnalysisRecord {
 
-    private static final String RESUME_SCREENING_CATEGORY = "RESUME_SCREENING";
+    public static final String RESUME_SCREENING_CATEGORY = "RESUME_SCREENING";
 
     @Id
     @EqualsAndHashCode.Include

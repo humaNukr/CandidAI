@@ -15,6 +15,11 @@ public interface AiAnalysisRecordRepository extends JpaRepository<AiAnalysisReco
 
     Optional<AiAnalysisRecord> findTopByApplicationIdOrderByCreatedAtDesc(UUID applicationId);
 
+    Optional<AiAnalysisRecord> findTopByApplicationIdAndCategoryOrderByCreatedAtDesc(
+            UUID applicationId,
+            String category
+    );
+
     List<AiAnalysisRecord> findAllByApplicationIdOrderByCreatedAtDesc(UUID applicationId);
 
     Page<AiAnalysisRecord> findByStatus(AiAnalysisStatus status, Pageable pageable);

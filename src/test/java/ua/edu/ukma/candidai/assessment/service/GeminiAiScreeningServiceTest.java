@@ -144,6 +144,35 @@ class GeminiAiScreeningServiceTest {
         assertThat(result.errorMessage()).isNotBlank();
     }
 
+    @Test
+    @DisplayName("screenCandidate - should format null skill lists as [] in prompt")
+    void givenNullVacancySkills_screenCandidate_shouldFormatEmptyListsInPrompt() {
+        String payloadJson = """
+                {
+                  "matchingScore": 75,
+                  "passed": true,
+                  "summary": "Solid fit",
+                  "strengths": ["Java"],
+                  "weaknesses": [],
+                  "suggestedQuestions": ["Q1"]
+                }
+                """;
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(payloadJson)))));
+        VacancyDetails vacancyWithNullSkills = new VacancyDetails(
+                VACANCY_ID, "Java Dev", "Backend", null, null, "Middle"
+        );
+
+        AiScreeningResult result = service.screenCandidate(APP_ID, "Java resume", vacancyWithNullSkills);
+
+        assertThat(result.status()).isEqualTo(ScreeningStatus.COMPLETED);
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertThat(promptCaptor.getValue().getContents())
+                .contains("Required Skills: []")
+                .contains("Preferred Skills: []");
+    }
+
     private VacancyDetails sampleVacancy() {
         return new VacancyDetails(
                 VACANCY_ID,

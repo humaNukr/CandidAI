@@ -176,7 +176,8 @@ class DocumentVisionAnalysisServiceTest {
         assertThat(result.fileName()).isEqualTo("diploma.png");
         assertThat(result.contentType()).isEqualTo("image/png");
         assertThat(result.status()).isEqualTo(AiAnalysisStatus.FALLBACK);
-        assertThat(result.errorMessage()).contains("Gemini API timeout");
+        assertThat(result.errorMessage()).contains("RuntimeException");
+        assertThat(result.errorMessage()).doesNotContain("Gemini API timeout");
         assertThat(result.processingTimeMs()).isGreaterThanOrEqualTo(0L);
 
         assertThat(result.analysis().fallback()).isTrue();
@@ -191,7 +192,7 @@ class DocumentVisionAnalysisServiceTest {
         AiAnalysisRecord saved = recordCaptor.getValue();
         assertThat(saved.getStatus()).isEqualTo(AiAnalysisStatus.FALLBACK);
         assertThat(saved.getPassed()).isFalse();
-        assertThat(saved.getErrorMessage()).contains("Gemini API timeout");
+        assertThat(saved.getErrorMessage()).contains("RuntimeException");
     }
 
     @Test

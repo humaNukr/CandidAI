@@ -1,89 +1,195 @@
 package ua.edu.ukma.candidai.assessment.controller;
 
+import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.core.io.Resource;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.config.EnableSpringDataWebSupport;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.util.MimeType;
+import tools.jackson.databind.ObjectMapper;
+import ua.edu.ukma.candidai.assessment.dto.AiAnalysisHistoryItem;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
+import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
+import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.service.AssessmentService;
+import ua.edu.ukma.candidai.assessment.service.DocumentVisionAnalysisService;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
-
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static ua.edu.ukma.candidai.assessment.AssessmentTestResources.*;
 
 @WebMvcTest(AssessmentController.class)
+@EnableSpringDataWebSupport
 class AssessmentControllerTest {
 
-    private static final UUID APP_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    private static final UUID VACANCY_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    private static final String BASE_URL = "/api/v1/applications/" + APP_ID + "/screening";
+    private static final int SAMPLE_SCREENING_SCORE = 88;
+    private static final int PAGE_SIZE = 20;
+    private static final String SCREENING_URL = "/api/v1/applications/" + SAMPLE_APP_ID + "/screening";
+    private static final String ANALYZE_DOCUMENT_URL = "/api/v1/assessments/analyze-document";
+    private static final String HISTORY_URL = "/api/v1/assessments/history";
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
     @MockitoBean
     private AssessmentService assessmentService;
+
+    @MockitoBean
+    private DocumentVisionAnalysisService documentVisionAnalysisService;
 
     @Test
     @DisplayName("GET /api/v1/applications/{id}/screening - should return 200 Ok when screening result exists")
     void givenExistingScreening_getScreeningResult_shouldReturn200Ok() throws Exception {
-        AiScreeningResult result = AiScreeningResult.completed(
-                APP_ID, VACANCY_ID, 88, true, "Strong fit",
+        AiScreeningResult expected = AiScreeningResult.completed(
+                SAMPLE_APP_ID, SAMPLE_VACANCY_ID, SAMPLE_SCREENING_SCORE, true, "Strong fit",
                 List.of("Java"), List.of(), List.of("Q1"), Instant.parse("2026-09-21T10:00:00Z")
         );
 
-        when(assessmentService.getScreeningResult(APP_ID)).thenReturn(result);
+        when(assessmentService.getScreeningResult(SAMPLE_APP_ID)).thenReturn(expected);
 
-        mockMvc.perform(get(BASE_URL))
+        MvcResult result = mockMvc.perform(get(SCREENING_URL))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.applicationId").value(APP_ID.toString()))
-                .andExpect(jsonPath("$.matchingScore").value(88))
-                .andExpect(jsonPath("$.passed").value(true))
-                .andExpect(jsonPath("$.summary").value("Strong fit"))
-                .andExpect(jsonPath("$.suggestedQuestions[0]").value("Q1"));
+                .andReturn();
 
-        verify(assessmentService).getScreeningResult(APP_ID);
+        AiScreeningResult actual = parseResponse(objectMapper, result, AiScreeningResult.class);
+        assertThat(actual).usingRecursiveComparison().isEqualTo(expected);
     }
 
     @Test
     @DisplayName("GET /api/v1/applications/{id}/screening - should return 404 ProblemDetail when result not found")
     void givenNonExistentId_getScreeningResult_shouldReturn404NotFound() throws Exception {
-        when(assessmentService.getScreeningResult(APP_ID))
-                .thenThrow(new ResourceNotFoundException("Screening result not found for application: " + APP_ID));
+        String message = "Screening result not found for application: " + SAMPLE_APP_ID;
+        ProblemDetail expected = expectedNotFoundProblemDetail(message, SCREENING_URL);
 
-        mockMvc.perform(get(BASE_URL))
+        when(assessmentService.getScreeningResult(SAMPLE_APP_ID))
+                .thenThrow(new ResourceNotFoundException(message));
+
+        MvcResult result = mockMvc.perform(get(SCREENING_URL))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
+                .andReturn();
 
-        verify(assessmentService).getScreeningResult(APP_ID);
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
     }
 
     @Test
     @DisplayName("POST /api/v1/applications/{id}/screening - should trigger screening and return 200 Ok")
     void givenApplicationId_triggerScreening_shouldReturn200Ok() throws Exception {
-        AiScreeningResult result = AiScreeningResult.completed(
-                APP_ID, VACANCY_ID, 88, true, "Strong fit",
+        AiScreeningResult expected = AiScreeningResult.completed(
+                SAMPLE_APP_ID, SAMPLE_VACANCY_ID, SAMPLE_SCREENING_SCORE, true, "Strong fit",
                 List.of("Java"), List.of(), List.of("Q1"), Instant.parse("2026-09-21T10:00:00Z")
         );
 
-        when(assessmentService.executeScreening(APP_ID)).thenReturn(result);
+        when(assessmentService.executeScreening(SAMPLE_APP_ID)).thenReturn(expected);
 
-        mockMvc.perform(post(BASE_URL))
+        MvcResult result = mockMvc.perform(post(SCREENING_URL))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.applicationId").value(APP_ID.toString()))
-                .andExpect(jsonPath("$.status").value("COMPLETED"))
-                .andExpect(jsonPath("$.matchingScore").value(88));
+                .andReturn();
 
-        verify(assessmentService).executeScreening(APP_ID);
+        AiScreeningResult actual = parseResponse(objectMapper, result, AiScreeningResult.class);
+        assertThat(actual).usingRecursiveComparison().isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/assessments/analyze-document - should analyze valid PNG image and return 200 Ok")
+    void givenValidPngFile_analyzeDocument_shouldReturn200Ok() throws Exception {
+        MockMultipartFile file = aValidPngFile();
+        DocumentAnalysisResult expected = aCompletedDocumentResult();
+
+        when(documentVisionAnalysisService.analyzeDocument(
+                any(Resource.class),
+                any(MimeType.class),
+                eq("aws-certificate.png"),
+                isNull(),
+                isNull(),
+                isNull()
+        )).thenReturn(expected);
+
+        MvcResult result = mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL).file(file))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        DocumentAnalysisResult actual = parseResponse(objectMapper, result, DocumentAnalysisResult.class);
+        assertThat(actual).usingRecursiveComparison().isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/assessments/analyze-document - should return 400 ProblemDetail for empty file")
+    void givenEmptyFile_analyzeDocument_shouldReturn400BadRequest() throws Exception {
+        MockMultipartFile emptyFile = anEmptyPngFile();
+        ProblemDetail expected = expectedBadRequestProblemDetail("Cannot analyze empty file", ANALYZE_DOCUMENT_URL);
+
+        MvcResult result = mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL).file(emptyFile))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        verifyNoInteractions(documentVisionAnalysisService);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/assessments/analyze-document - should return 400 ProblemDetail for unsupported MIME")
+    void givenUnsupportedFileType_analyzeDocument_shouldReturn400BadRequest() throws Exception {
+        MockMultipartFile pdfFile = anUnsupportedPdfFile();
+        ProblemDetail expected = expectedBadRequestProblemDetail(
+                "Unsupported file format 'application/pdf'. Allowed formats: image/png, image/jpeg, image/webp",
+                ANALYZE_DOCUMENT_URL
+        );
+
+        MvcResult result = mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL).file(pdfFile))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        verifyNoInteractions(documentVisionAnalysisService);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/assessments/history - should pass normalized filters and pageable and return 200 Ok")
+    void givenHistoryFilters_getAnalysisHistory_shouldReturnPagedItems() throws Exception {
+        AiAnalysisHistoryItem expectedItem = aVisionHistoryItem();
+        Pageable expectedPageable = PageRequest.of(0, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        when(assessmentService.getAnalysisHistory(
+                AiAnalysisStatus.COMPLETED,
+                MediaType.IMAGE_PNG_VALUE,
+                expectedPageable
+        )).thenReturn(new PageImpl<>(List.of(expectedItem), expectedPageable, 1));
+
+        MvcResult result = mockMvc.perform(get(HISTORY_URL)
+                        .param("status", "COMPLETED")
+                        .param("contentType", " IMAGE/PNG "))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        List<AiAnalysisHistoryItem> actualContent = parsePagedContent(
+                objectMapper,
+                result,
+                AiAnalysisHistoryItem.class
+        );
+        assertThat(actualContent).usingRecursiveComparison().isEqualTo(List.of(expectedItem));
+        assertThat(parseTotalElements(objectMapper, result)).isEqualTo(1L);
     }
 }

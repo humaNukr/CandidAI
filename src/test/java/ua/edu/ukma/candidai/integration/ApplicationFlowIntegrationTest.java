@@ -39,7 +39,6 @@ class ApplicationFlowIntegrationTest {
 
     private static final String VACANCIES_URL = "/api/v1/vacancies";
     private static final String APPLICATIONS_URL = "/api/v1/applications";
-    private static final int EXPECTED_PASS_SCORE = 88;
     private static final int EXPECTED_REJECT_SCORE = 35;
 
     @Autowired
@@ -106,7 +105,7 @@ class ApplicationFlowIntegrationTest {
                     .query(Integer.class)
                     .optional()
                     .orElse(null);
-            assertThat(score).isEqualTo(EXPECTED_PASS_SCORE);
+            assertThat(score).isEqualTo(TestStubChatModel.DEFAULT_SCORE);
 
             wireMockServer.verify(postRequestedFor(urlEqualTo(TELEGRAM_PATH)));
         });

@@ -26,7 +26,6 @@ public class ExternalServicesStubConfiguration {
     public static final String TELEGRAM_BOT_TOKEN = "test-bot-token";
     public static final String TELEGRAM_PATH = "/bot" + TELEGRAM_BOT_TOKEN + "/sendMessage";
 
-    private static final int DEFAULT_SCORE = 88;
     private static final String DEFAULT_SUMMARY = "Strong background in Java and Spring Boot.";
 
     @Bean(destroyMethod = "stop")
@@ -40,6 +39,8 @@ public class ExternalServicesStubConfiguration {
     @Bean
     public DynamicPropertyRegistrar externalServicesProperties(WireMockServer wireMockServer) {
         return registry -> {
+            // Disable real Google GenAI ChatModel autoconfig so TestStubChatModel is used;
+            // keep the dummy API key so CandidAiInfoContributor reports AI screening as configured.
             registry.add("spring.ai.model.chat", () -> "none");
             registry.add("spring.ai.google.genai.api-key", () -> TEST_SPRING_AI_KEY);
             registry.add("notification.telegram.api-url", wireMockServer::baseUrl);
@@ -67,13 +68,17 @@ public class ExternalServicesStubConfiguration {
 
     public static class TestStubChatModel implements ChatModel {
 
+        public static final int DEFAULT_SCORE = 88;
+
         private final AtomicInteger callCount = new AtomicInteger(0);
         private final AtomicReference<String> nextPayload = new AtomicReference<>(defaultJson());
         private final AtomicReference<RuntimeException> nextException = new AtomicReference<>();
+        private final AtomicReference<Prompt> lastPrompt = new AtomicReference<>();
 
         @Override
         public ChatResponse call(Prompt prompt) {
             callCount.incrementAndGet();
+            lastPrompt.set(prompt);
             RuntimeException exception = nextException.get();
             if (exception != null) {
                 throw exception;
@@ -86,6 +91,11 @@ public class ExternalServicesStubConfiguration {
             nextPayload.set(formatJson(score, passed, summary));
         }
 
+        public void stubResponseJson(String json) {
+            nextException.set(null);
+            nextPayload.set(json);
+        }
+
         public void stubError(RuntimeException exception) {
             nextException.set(exception);
         }
@@ -94,10 +104,15 @@ public class ExternalServicesStubConfiguration {
             callCount.set(0);
             nextException.set(null);
             nextPayload.set(defaultJson());
+            lastPrompt.set(null);
         }
 
         public int getCallCount() {
             return callCount.get();
+        }
+
+        public Prompt getLastPrompt() {
+            return lastPrompt.get();
         }
 
         private static String defaultJson() {

@@ -1,6 +1,7 @@
 package ua.edu.ukma.candidai.assessment.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ import ua.edu.ukma.candidai.common.util.CommonGenerator;
 public class DocumentVisionAnalysisService {
 
     private static final int PASSING_SCORE_THRESHOLD = 60;
+    private static final int MAX_FILE_NAME_LENGTH = 255;
     private static final String DEFAULT_FILE_NAME = "uploaded-document";
     private static final String DEFAULT_CONTEXT = "General candidate document screening.";
     private static final String VISION_PROMPT_TEMPLATE = """
@@ -68,12 +70,11 @@ public class DocumentVisionAnalysisService {
             throw new IllegalArgumentException("Document MIME type must not be null");
         }
 
-        String effectiveFileName = (fileName != null && !fileName.isBlank())
-                ? fileName.trim()
-                : DEFAULT_FILE_NAME;
+        String effectiveFileName = normalizeFileName(fileName);
         String effectiveContext = (additionalContext != null && !additionalContext.isBlank())
                 ? additionalContext.trim()
                 : DEFAULT_CONTEXT;
+        String normalizedContentType = mimeType.toString().toLowerCase(Locale.ROOT);
 
         long startNanos = System.nanoTime();
         try {
@@ -108,7 +109,7 @@ public class DocumentVisionAnalysisService {
                     .applicationId(applicationId)
                     .vacancyId(vacancyId)
                     .fileName(effectiveFileName)
-                    .contentType(mimeType.toString())
+                    .contentType(normalizedContentType)
                     .status(AiAnalysisStatus.COMPLETED)
                     .matchingScore(completedPayload.matchingScore())
                     .passed(completedPayload.matchingScore() >= PASSING_SCORE_THRESHOLD)
@@ -127,7 +128,7 @@ public class DocumentVisionAnalysisService {
             return DocumentAnalysisResult.fromRecord(saved, completedPayload);
         } catch (Exception ex) {
             long processingTimeMs = elapsedMillis(startNanos);
-            String errorMessage = "AI document vision analysis failed: " + ex.getMessage();
+            String errorMessage = toSafeErrorMessage(ex);
             log.error("Multimodal analysis failed for file='{}' after {} ms: {}",
                     effectiveFileName, processingTimeMs, ex.getMessage(), ex);
 
@@ -137,7 +138,7 @@ public class DocumentVisionAnalysisService {
                     .applicationId(applicationId)
                     .vacancyId(vacancyId)
                     .fileName(effectiveFileName)
-                    .contentType(mimeType.toString())
+                    .contentType(normalizedContentType)
                     .status(AiAnalysisStatus.FALLBACK)
                     .matchingScore(fallbackPayload.matchingScore())
                     .passed(false)
@@ -156,6 +157,23 @@ public class DocumentVisionAnalysisService {
             AiAnalysisRecord saved = aiAnalysisRecordRepository.save(fallbackRecord);
             return DocumentAnalysisResult.fromRecord(saved, fallbackPayload);
         }
+    }
+
+    private String normalizeFileName(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            return DEFAULT_FILE_NAME;
+        }
+        String trimmed = fileName.trim();
+        return trimmed.length() > MAX_FILE_NAME_LENGTH
+                ? trimmed.substring(0, MAX_FILE_NAME_LENGTH)
+                : trimmed;
+    }
+
+    private String toSafeErrorMessage(Exception ex) {
+        if (ex instanceof IllegalStateException) {
+            return "AI document vision analysis failed: " + ex.getMessage();
+        }
+        return "AI document vision analysis failed (" + ex.getClass().getSimpleName() + ").";
     }
 
     private long elapsedMillis(long startNanos) {

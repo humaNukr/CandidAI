@@ -19,6 +19,10 @@ spring:
     name: CandidAI
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
   jackson:
     deserialization:
       FAIL_ON_UNKNOWN_PROPERTIES: true
@@ -50,7 +54,7 @@ spring:
         api-key: ${GEMINI_API_KEY:}
         chat:
           options:
-            model: ${GEMINI_MODEL:gemini-2.5-flash-lite}
+            model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
             temperature: 0.2
   task:
     scheduling:
@@ -97,6 +101,8 @@ candidai:
       expiration-minutes: 60
   audit:
     retention-days: ${AUDIT_RETENTION_DAYS:90}
+  ai:
+    request-timeout-ms: ${GEMINI_TIMEOUT_MS:15000}
   scheduler:
     funnel-metrics:
       fixed-delay-seconds: ${FUNNEL_METRICS_FIXED_DELAY_SECONDS:900}
