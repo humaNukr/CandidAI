@@ -51,7 +51,7 @@ public class DocumentVisionAnalysisService {
     private final CommonGenerator commonGenerator;
     private final AiPayloadValidator aiPayloadValidator;
 
-    @Transactional
+    @Transactional(rollbackFor = IOException.class)
     public DocumentAnalysisResult analyzeDocument(
             MultipartFile file,
             UUID applicationId,
