@@ -92,7 +92,7 @@ class DocumentVisionAnalysisIntegrationTest {
         assertThat(userMessage.getMedia()).hasSize(1);
         Media attachedMedia = userMessage.getMedia().getFirst();
         assertThat(attachedMedia.getMimeType()).isEqualTo(MimeTypeUtils.IMAGE_PNG);
-        assertThat(attachedMedia.getDataAsByteArray()).isEqualTo(SAMPLE_IMAGE_BYTES);
+        assertThat(attachedMedia.getDataAsByteArray()).isEqualTo(SAMPLE_PNG_BYTES);
 
         AiAnalysisRecord persisted = aiAnalysisRecordRepository.findById(actualResponse.id()).orElseThrow();
         assertThat(persisted)

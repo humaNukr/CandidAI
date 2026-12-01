@@ -13,13 +13,14 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.MimeType;
-import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.multipart.MultipartFile;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisPayload;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.repository.AiAnalysisRecordRepository;
+import ua.edu.ukma.candidai.assessment.validation.AiPayloadValidator;
+import ua.edu.ukma.candidai.assessment.validation.ImageFormat;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 
 @Slf4j
@@ -48,6 +49,7 @@ public class DocumentVisionAnalysisService {
     private final ChatClient screeningChatClient;
     private final AiAnalysisRecordRepository aiAnalysisRecordRepository;
     private final CommonGenerator commonGenerator;
+    private final AiPayloadValidator aiPayloadValidator;
 
     @Transactional
     public DocumentAnalysisResult analyzeDocument(
@@ -56,16 +58,11 @@ public class DocumentVisionAnalysisService {
             UUID vacancyId,
             String additionalContext
     ) throws IOException {
-        String rawContentType = file.getContentType();
-        int semicolonIndex = rawContentType.indexOf(';');
-        String baseContentType = (semicolonIndex >= 0 ? rawContentType.substring(0, semicolonIndex) : rawContentType)
-                .trim()
-                .toLowerCase(Locale.ROOT);
-        MimeType mimeType = MimeTypeUtils.parseMimeType(baseContentType);
+        ImageFormat imageFormat = ImageFormat.resolve(file);
 
         return analyzeDocument(
                 new ByteArrayResource(file.getBytes()),
-                mimeType,
+                imageFormat.getSpringMimeType(),
                 file.getOriginalFilename(),
                 applicationId,
                 vacancyId,
@@ -109,20 +106,17 @@ public class DocumentVisionAnalysisService {
             log.info("Sending multimodal document analysis request for file='{}', contentType='{}'",
                     effectiveFileName, mimeType);
 
-            DocumentAnalysisPayload rawPayload = screeningChatClient.prompt()
-                    .user(userSpec -> userSpec
-                            .text(VISION_PROMPT_TEMPLATE)
-                            .param("fileName", effectiveFileName)
-                            .param("additionalContext", effectiveContext)
-                            .media(mimeType, resource))
-                    .call()
-                    .entity(DocumentAnalysisPayload.class);
+            DocumentAnalysisPayload rawPayload = aiPayloadValidator.validateOrThrow(
+                    screeningChatClient.prompt()
+                            .user(userSpec -> userSpec
+                                    .text(VISION_PROMPT_TEMPLATE)
+                                    .param("fileName", effectiveFileName)
+                                    .param("additionalContext", effectiveContext)
+                                    .media(mimeType, resource))
+                            .call()
+                            .entity(DocumentAnalysisPayload.class)
+            );
 
-            if (rawPayload == null) {
-                throw new IllegalStateException("Empty response received from AI model.");
-            }
-
-            rawPayload.validate();
             DocumentAnalysisPayload completedPayload = rawPayload.asCompleted();
             long processingTimeMs = elapsedMillis(startNanos);
 

@@ -138,7 +138,7 @@ class AiAnalysisRecordRepositoryTest {
                 .containsExactlyInAnyOrder("cert-1.png", "portfolio.jpg");
 
         Page<AiAnalysisRecord> pngOnly = repository.findHistory(
-                null, "image/png", PageRequest.of(0, 10)
+                null, " IMAGE/PNG ", PageRequest.of(0, 10)
         );
         assertThat(pngOnly.getTotalElements()).isEqualTo(2);
 

@@ -1,6 +1,7 @@
 package ua.edu.ukma.candidai.assessment.service;
 
-import java.nio.charset.StandardCharsets;
+import jakarta.validation.Validation;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -18,12 +19,15 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.content.Media;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.util.MimeTypeUtils;
 import ua.edu.ukma.candidai.assessment.config.AssessmentConfig;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.repository.AiAnalysisRecordRepository;
+import ua.edu.ukma.candidai.assessment.validation.AiPayloadValidator;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +37,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static ua.edu.ukma.candidai.assessment.AssessmentTestResources.SAMPLE_JPEG_BYTES;
+import static ua.edu.ukma.candidai.assessment.AssessmentTestResources.SAMPLE_PNG_BYTES;
 
 class DocumentVisionAnalysisServiceTest {
 
@@ -41,11 +47,11 @@ class DocumentVisionAnalysisServiceTest {
     private static final UUID VACANCY_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
     private static final int EXPECTED_SCORE = 92;
-    private static final byte[] SAMPLE_PNG_BYTES = "fake-png-binary-content".getBytes(StandardCharsets.UTF_8);
 
     private ChatModel chatModel;
     private AiAnalysisRecordRepository repository;
     private CommonGenerator commonGenerator;
+    private AiPayloadValidator aiPayloadValidator;
     private DocumentVisionAnalysisService service;
 
     @BeforeEach
@@ -57,9 +63,10 @@ class DocumentVisionAnalysisServiceTest {
         commonGenerator = mock(CommonGenerator.class);
         when(commonGenerator.uuid()).thenReturn(RECORD_ID);
         when(commonGenerator.now()).thenReturn(NOW);
+        aiPayloadValidator = new AiPayloadValidator(Validation.buildDefaultValidatorFactory().getValidator());
 
         ChatClient chatClient = new AssessmentConfig().screeningChatClient(ChatClient.builder(chatModel));
-        service = new DocumentVisionAnalysisService(chatClient, repository, commonGenerator);
+        service = new DocumentVisionAnalysisService(chatClient, repository, commonGenerator, aiPayloadValidator);
     }
 
     @Test
@@ -201,7 +208,7 @@ class DocumentVisionAnalysisServiceTest {
         ChatModel unavailable = new AssessmentConfig().unavailableChatModel();
         ChatClient chatClient = new AssessmentConfig().screeningChatClient(ChatClient.builder(unavailable));
         DocumentVisionAnalysisService unconfiguredService = new DocumentVisionAnalysisService(
-                chatClient, repository, commonGenerator
+                chatClient, repository, commonGenerator, aiPayloadValidator
         );
 
         DocumentAnalysisResult result = unconfiguredService.analyzeDocument(
@@ -266,5 +273,34 @@ class DocumentVisionAnalysisServiceTest {
                 .hasMessageContaining("MIME type");
 
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("analyzeDocument (MultipartFile) - should normalize JPEG alias and generic octet-stream MIME")
+    void givenMultipartAliasAndOctetStream_analyzeDocument_shouldNormalizeCanonicalMimeType() throws IOException {
+        String payloadJson = """
+                {
+                  "documentCategory": "DIPLOMA",
+                  "matchingScore": 88,
+                  "summary": "Verified university diploma.",
+                  "keySkills": ["Computer Science"],
+                  "recommendation": "PROCEED_TO_INTERVIEW",
+                  "fallback": false
+                }
+                """;
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(payloadJson)))));
+        MockMultipartFile jpgAliasFile = new MockMultipartFile(
+                "file", "diploma.jpg", "image/jpg", SAMPLE_JPEG_BYTES
+        );
+        MockMultipartFile octetStreamJpegFile = new MockMultipartFile(
+                "file", "diploma-scan.jpg", MediaType.APPLICATION_OCTET_STREAM_VALUE, SAMPLE_JPEG_BYTES
+        );
+
+        DocumentAnalysisResult aliasResult = service.analyzeDocument(jpgAliasFile, APP_ID, VACANCY_ID, null);
+        DocumentAnalysisResult octetResult = service.analyzeDocument(octetStreamJpegFile, APP_ID, VACANCY_ID, null);
+
+        assertThat(aliasResult.contentType()).isEqualTo("image/jpeg");
+        assertThat(octetResult.contentType()).isEqualTo("image/jpeg");
     }
 }

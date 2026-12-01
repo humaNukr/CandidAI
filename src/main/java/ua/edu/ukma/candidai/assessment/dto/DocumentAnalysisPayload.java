@@ -66,8 +66,4 @@ public record DocumentAnalysisPayload(
                 false
         );
     }
-
-    public void validate() {
-        PayloadValidator.validateOrThrow(this);
-    }
 }

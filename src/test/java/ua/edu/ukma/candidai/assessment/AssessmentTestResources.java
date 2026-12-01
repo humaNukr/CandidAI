@@ -29,8 +29,16 @@ public final class AssessmentTestResources {
     public static final long SAMPLE_PROCESSING_TIME_MS = 420L;
     public static final int OVERSIZED_BYTES_LENGTH = (10 * 1024 * 1024) + 1;
     public static final String UNSUPPORTED_PDF_ERROR
-            = "Unsupported file format 'application/pdf'. Allowed formats: image/png, image/jpeg, image/webp";
-    public static final byte[] SAMPLE_IMAGE_BYTES = "fake-image-binary-payload".getBytes(StandardCharsets.UTF_8);
+            = "Unsupported or invalid image format. Allowed formats: image/png, image/jpeg, image/webp";
+    public static final String CONTENT_MISMATCH_ERROR = "File content does not match declared image format";
+    public static final byte[] SAMPLE_PNG_BYTES = {
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D
+    };
+    public static final byte[] SAMPLE_JPEG_BYTES = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x10};
+    public static final byte[] SAMPLE_WEBP_BYTES = {
+            0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50
+    };
+    public static final byte[] SAMPLE_PDF_BYTES = "%PDF-1.4\n".getBytes(StandardCharsets.UTF_8);
 
     private AssessmentTestResources() {
     }
@@ -40,7 +48,7 @@ public final class AssessmentTestResources {
                 "file",
                 "aws-certificate.png",
                 MediaType.IMAGE_PNG_VALUE,
-                SAMPLE_IMAGE_BYTES
+                SAMPLE_PNG_BYTES
         );
     }
 
@@ -49,7 +57,7 @@ public final class AssessmentTestResources {
                 "file",
                 "diploma-scan.jpg",
                 MediaType.IMAGE_JPEG_VALUE,
-                SAMPLE_IMAGE_BYTES
+                SAMPLE_JPEG_BYTES
         );
     }
 
@@ -58,16 +66,18 @@ public final class AssessmentTestResources {
                 "file",
                 "portfolio.webp",
                 "image/webp",
-                SAMPLE_IMAGE_BYTES
+                SAMPLE_WEBP_BYTES
         );
     }
 
     public static MockMultipartFile anOversizedPngFile() {
+        byte[] bytes = new byte[OVERSIZED_BYTES_LENGTH];
+        System.arraycopy(SAMPLE_PNG_BYTES, 0, bytes, 0, SAMPLE_PNG_BYTES.length);
         return new MockMultipartFile(
                 "file",
                 "too-large.png",
                 MediaType.IMAGE_PNG_VALUE,
-                new byte[OVERSIZED_BYTES_LENGTH]
+                bytes
         );
     }
 
@@ -85,7 +95,16 @@ public final class AssessmentTestResources {
                 "file",
                 "resume.pdf",
                 MediaType.APPLICATION_PDF_VALUE,
-                SAMPLE_IMAGE_BYTES
+                SAMPLE_PDF_BYTES
+        );
+    }
+
+    public static MockMultipartFile aSpoofedJpegAsPngFile() {
+        return new MockMultipartFile(
+                "file",
+                "spoofed.png",
+                MediaType.IMAGE_PNG_VALUE,
+                SAMPLE_JPEG_BYTES
         );
     }
 

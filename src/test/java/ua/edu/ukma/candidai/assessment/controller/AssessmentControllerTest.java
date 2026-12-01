@@ -167,6 +167,24 @@ class AssessmentControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/v1/assessments/analyze-document - should return 400 ProblemDetail for spoofed content")
+    void givenSpoofedImageFile_analyzeDocument_shouldReturn400BadRequest() throws Exception {
+        MockMultipartFile spoofedFile = aSpoofedJpegAsPngFile();
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", CONTENT_MISMATCH_ERROR),
+                ANALYZE_DOCUMENT_URL
+        );
+
+        MvcResult result = mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL).file(spoofedFile))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        verifyNoInteractions(documentVisionAnalysisService);
+    }
+
+    @Test
     @DisplayName("GET /api/v1/assessments/history - should delegate filters and pageable and return 200 Ok")
     void givenHistoryFilters_getAnalysisHistory_shouldReturnPagedItems() throws Exception {
         AiAnalysisHistoryItem expectedItem = aVisionHistoryItem();

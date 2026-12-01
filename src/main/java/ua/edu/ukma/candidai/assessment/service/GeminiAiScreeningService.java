@@ -11,7 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
-import ua.edu.ukma.candidai.assessment.dto.PayloadValidator;
+import ua.edu.ukma.candidai.assessment.validation.AiPayloadValidator;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.vacancy.VacancyDetails;
 
@@ -46,31 +46,26 @@ public class GeminiAiScreeningService implements AiScreeningService {
 
     private final ChatClient screeningChatClient;
     private final CommonGenerator commonGenerator;
+    private final AiPayloadValidator aiPayloadValidator;
 
     @Override
     public AiScreeningResult screenCandidate(UUID applicationId, String resumeText, VacancyDetails vacancy) {
         try {
             log.info("Sending screening request via Spring AI ChatClient for application: {}", applicationId);
 
-            ScreeningEvaluationPayload payload = screeningChatClient.prompt()
-                    .user(userSpec -> userSpec
-                            .text(USER_PROMPT_TEMPLATE)
-                            .param("title", nullToEmpty(vacancy.title()))
-                            .param("seniority", nullToEmpty(vacancy.seniorityLevel()))
-                            .param("description", nullToEmpty(vacancy.description()))
-                            .param("requiredSkills", formatSkills(vacancy.requiredSkills()))
-                            .param("preferredSkills", formatSkills(vacancy.preferredSkills()))
-                            .param("resumeText", nullToEmpty(resumeText)))
-                    .call()
-                    .entity(ScreeningEvaluationPayload.class);
-
-            if (payload == null) {
-                String error = "Empty response received from AI model.";
-                log.warn(error);
-                return AiScreeningResult.failed(applicationId, vacancy.id(), error, commonGenerator.now());
-            }
-
-            payload.validate();
+            ScreeningEvaluationPayload payload = aiPayloadValidator.validateOrThrow(
+                    screeningChatClient.prompt()
+                            .user(userSpec -> userSpec
+                                    .text(USER_PROMPT_TEMPLATE)
+                                    .param("title", nullToEmpty(vacancy.title()))
+                                    .param("seniority", nullToEmpty(vacancy.seniorityLevel()))
+                                    .param("description", nullToEmpty(vacancy.description()))
+                                    .param("requiredSkills", formatSkills(vacancy.requiredSkills()))
+                                    .param("preferredSkills", formatSkills(vacancy.preferredSkills()))
+                                    .param("resumeText", nullToEmpty(resumeText)))
+                            .call()
+                            .entity(ScreeningEvaluationPayload.class)
+            );
 
             log.info("Received screening response for application {}: score={}/100, passed={}",
                     applicationId, payload.matchingScore(), payload.passed());
@@ -117,8 +112,5 @@ public class GeminiAiScreeningService implements AiScreeningService {
             List<String> weaknesses,
             List<String> suggestedQuestions
     ) {
-        public void validate() {
-            PayloadValidator.validateOrThrow(this);
-        }
     }
 }

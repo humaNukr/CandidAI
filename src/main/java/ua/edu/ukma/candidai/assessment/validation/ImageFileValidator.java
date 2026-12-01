@@ -2,60 +2,66 @@ package ua.edu.ukma.candidai.assessment.validation;
 
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Arrays;
-import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.web.multipart.MultipartFile;
 
 public class ImageFileValidator implements ConstraintValidator<ValidImageFile, MultipartFile> {
 
-    private static final long BYTES_IN_MB = 1024L * 1024L;
-
     private long maxSizeBytes;
     private Set<String> allowedTypes;
-    private String allowedTypesText;
 
     @Override
     public void initialize(ValidImageFile constraintAnnotation) {
         this.maxSizeBytes = constraintAnnotation.maxSizeBytes();
         this.allowedTypes = Arrays.stream(constraintAnnotation.allowedTypes())
-                .map(type -> type.trim().toLowerCase(Locale.ROOT))
+                .map(ImageFormat::extractBaseMimeType)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toUnmodifiableSet());
-        this.allowedTypesText = String.join(", ", constraintAnnotation.allowedTypes());
     }
 
     @Override
     public boolean isValid(MultipartFile file, ConstraintValidatorContext context) {
         if (file == null || file.isEmpty()) {
-            return failWithMessage(context, "Cannot analyze empty file");
+            return failWithTemplate(context, "{assessment.validation.file.empty}");
         }
         if (file.getSize() > maxSizeBytes) {
-            long maxMb = Math.max(1L, maxSizeBytes / BYTES_IN_MB);
-            return failWithMessage(context, "File size exceeds " + maxMb + "MB limit");
+            return failWithTemplate(context, "{assessment.validation.file.size}");
+        }
+
+        byte[] header;
+        try (InputStream inputStream = file.getInputStream()) {
+            header = inputStream.readNBytes(ImageFormat.MAX_HEADER_BYTES);
+        } catch (IOException ex) {
+            return failWithTemplate(context, "{assessment.validation.file.unreadable}");
+        }
+
+        Optional<ImageFormat> detected = ImageFormat.detectFromBytes(header);
+        if (detected.isEmpty() || !allowedTypes.contains(detected.get().getMimeType())) {
+            return failWithTemplate(context, "{assessment.validation.file.format}");
         }
 
         String rawContentType = file.getContentType();
-        if (rawContentType == null || rawContentType.isBlank()) {
-            return failWithMessage(context, "Unsupported file format. Allowed formats: " + allowedTypesText);
-        }
-
-        int semicolonIndex = rawContentType.indexOf(';');
-        String baseType = (semicolonIndex >= 0 ? rawContentType.substring(0, semicolonIndex) : rawContentType)
-                .trim()
-                .toLowerCase(Locale.ROOT);
-        if (!allowedTypes.contains(baseType)) {
-            return failWithMessage(
-                    context,
-                    "Unsupported file format '" + baseType + "'. Allowed formats: " + allowedTypesText
-            );
+        if (!ImageFormat.isGenericOrUnspecifiedMimeType(rawContentType)) {
+            Optional<ImageFormat> declared = ImageFormat.fromDeclaredMimeType(rawContentType);
+            if (declared.isEmpty()) {
+                return failWithTemplate(context, "{assessment.validation.file.format}");
+            }
+            if (declared.get() != detected.get()) {
+                return failWithTemplate(context, "{assessment.validation.file.mismatch}");
+            }
         }
         return true;
     }
 
-    private boolean failWithMessage(ConstraintValidatorContext context, String message) {
+    private boolean failWithTemplate(ConstraintValidatorContext context, String messageTemplate) {
         context.disableDefaultConstraintViolation();
-        context.buildConstraintViolationWithTemplate(message).addConstraintViolation();
+        context.buildConstraintViolationWithTemplate(messageTemplate).addConstraintViolation();
         return false;
     }
 }

@@ -16,7 +16,7 @@ public @interface ValidImageFile {
 
     long DEFAULT_MAX_SIZE_BYTES = 10L * 1024 * 1024;
 
-    String message() default "Invalid image file";
+    String message() default "{assessment.validation.file.invalid}";
 
     long maxSizeBytes() default DEFAULT_MAX_SIZE_BYTES;
 
