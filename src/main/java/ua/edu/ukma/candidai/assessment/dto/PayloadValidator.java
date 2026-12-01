@@ -7,9 +7,6 @@ import jakarta.validation.ValidatorFactory;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Validates AI structured-output payloads against Jakarta Bean Validation constraints.
- */
 public final class PayloadValidator {
 
     private static final Validator VALIDATOR = buildValidator();

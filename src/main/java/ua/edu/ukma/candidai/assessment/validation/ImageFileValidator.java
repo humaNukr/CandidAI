@@ -8,9 +8,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * Validates uploaded {@link MultipartFile} constraints configured via {@link ValidImageFile}.
- */
 public class ImageFileValidator implements ConstraintValidator<ValidImageFile, MultipartFile> {
 
     private static final long BYTES_IN_MB = 1024L * 1024L;
@@ -43,7 +40,10 @@ public class ImageFileValidator implements ConstraintValidator<ValidImageFile, M
             return failWithMessage(context, "Unsupported file format. Allowed formats: " + allowedTypesText);
         }
 
-        String baseType = rawContentType.split(";")[0].trim().toLowerCase(Locale.ROOT);
+        int semicolonIndex = rawContentType.indexOf(';');
+        String baseType = (semicolonIndex >= 0 ? rawContentType.substring(0, semicolonIndex) : rawContentType)
+                .trim()
+                .toLowerCase(Locale.ROOT);
         if (!allowedTypes.contains(baseType)) {
             return failWithMessage(
                     context,

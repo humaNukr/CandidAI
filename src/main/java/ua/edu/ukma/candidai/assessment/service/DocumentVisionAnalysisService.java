@@ -56,14 +56,11 @@ public class DocumentVisionAnalysisService {
             UUID vacancyId,
             String additionalContext
     ) throws IOException {
-        if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("Document file must not be empty");
-        }
         String rawContentType = file.getContentType();
-        if (rawContentType == null || rawContentType.isBlank()) {
-            throw new IllegalArgumentException("Document content type must not be blank");
-        }
-        String baseContentType = rawContentType.split(";")[0].trim().toLowerCase(Locale.ROOT);
+        int semicolonIndex = rawContentType.indexOf(';');
+        String baseContentType = (semicolonIndex >= 0 ? rawContentType.substring(0, semicolonIndex) : rawContentType)
+                .trim()
+                .toLowerCase(Locale.ROOT);
         MimeType mimeType = MimeTypeUtils.parseMimeType(baseContentType);
 
         return analyzeDocument(
