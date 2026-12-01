@@ -114,7 +114,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Transactional(readOnly = true)
     public AiScreeningResult getScreeningResult(UUID applicationId) {
         log.info("Fetching screening report for application: {}", applicationId);
-        log.debug("Querying AI analysis repository for applicationId: {}", applicationId);
+        log.debug("Querying screening repository for applicationId: {}", applicationId);
         return aiAnalysisRecordRepository.findTopByApplicationIdOrderByCreatedAtDesc(applicationId)
                 .map(AiAnalysisRecord::toScreeningResult)
                 .orElseThrow(() -> new ResourceNotFoundException(
