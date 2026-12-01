@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.assessment.service;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -7,10 +8,13 @@ import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.MimeType;
+import org.springframework.util.MimeTypeUtils;
+import org.springframework.web.multipart.MultipartFile;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisPayload;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
@@ -44,6 +48,33 @@ public class DocumentVisionAnalysisService {
     private final ChatClient screeningChatClient;
     private final AiAnalysisRecordRepository aiAnalysisRecordRepository;
     private final CommonGenerator commonGenerator;
+
+    @Transactional
+    public DocumentAnalysisResult analyzeDocument(
+            MultipartFile file,
+            UUID applicationId,
+            UUID vacancyId,
+            String additionalContext
+    ) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Document file must not be empty");
+        }
+        String rawContentType = file.getContentType();
+        if (rawContentType == null || rawContentType.isBlank()) {
+            throw new IllegalArgumentException("Document content type must not be blank");
+        }
+        String baseContentType = rawContentType.split(";")[0].trim().toLowerCase(Locale.ROOT);
+        MimeType mimeType = MimeTypeUtils.parseMimeType(baseContentType);
+
+        return analyzeDocument(
+                new ByteArrayResource(file.getBytes()),
+                mimeType,
+                file.getOriginalFilename(),
+                applicationId,
+                vacancyId,
+                additionalContext
+        );
+    }
 
     @Transactional
     public DocumentAnalysisResult analyzeDocument(

@@ -1,6 +1,7 @@
 package ua.edu.ukma.candidai.integration;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -106,7 +107,7 @@ class DocumentVisionAnalysisIntegrationTest {
 
         MvcResult historyResult = mockMvc.perform(get(HISTORY_URL)
                         .param("status", "COMPLETED")
-                        .param("contentType", "image/png")
+                        .param("contentType", " IMAGE/PNG ")
                         .param("page", "0")
                         .param("size", "5"))
                 .andExpect(status().isOk())
@@ -131,8 +132,8 @@ class DocumentVisionAnalysisIntegrationTest {
     @DisplayName("POST /analyze-document - should return 400 ProblemDetail for unsupported format and skip AI/DB")
     void givenUnsupportedFileFormat_analyzeDocument_shouldReturn400WithoutPersisting() throws Exception {
         MockMultipartFile pdfFile = anUnsupportedPdfFile();
-        ProblemDetail expected = expectedBadRequestProblemDetail(
-                "Unsupported file format 'application/pdf'. Allowed formats: image/png, image/jpeg, image/webp",
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", UNSUPPORTED_PDF_ERROR),
                 ANALYZE_DOCUMENT_URL
         );
 
@@ -221,8 +222,8 @@ class DocumentVisionAnalysisIntegrationTest {
     @WithMockUser(username = "recruiter@candidai.ua", roles = "RECRUITER")
     @DisplayName("POST /analyze-document - should return 400 ProblemDetail for file exceeding 10MB")
     void givenOversizedFile_analyzeDocument_shouldReturn400WithoutPersisting() throws Exception {
-        ProblemDetail expected = expectedBadRequestProblemDetail(
-                "File size exceeds 10MB limit",
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", "File size exceeds 10MB limit"),
                 ANALYZE_DOCUMENT_URL
         );
 

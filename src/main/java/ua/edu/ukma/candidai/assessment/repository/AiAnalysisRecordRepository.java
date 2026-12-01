@@ -1,6 +1,7 @@
 package ua.edu.ukma.candidai.assessment.repository;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -37,7 +38,9 @@ public interface AiAnalysisRecordRepository extends JpaRepository<AiAnalysisReco
             String contentType,
             Pageable pageable
     ) {
-        String normalizedContentType = (contentType == null || contentType.isBlank()) ? null : contentType.trim();
+        String normalizedContentType = (contentType == null || contentType.isBlank())
+                ? null
+                : contentType.trim().toLowerCase(Locale.ROOT);
         if (status != null && normalizedContentType != null) {
             return findByStatusAndContentType(status, normalizedContentType, pageable);
         }

@@ -4,6 +4,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,6 +28,8 @@ public final class AssessmentTestResources {
     public static final int SAMPLE_VISION_SCORE = 91;
     public static final long SAMPLE_PROCESSING_TIME_MS = 420L;
     public static final int OVERSIZED_BYTES_LENGTH = (10 * 1024 * 1024) + 1;
+    public static final String UNSUPPORTED_PDF_ERROR
+            = "Unsupported file format 'application/pdf'. Allowed formats: image/png, image/jpeg, image/webp";
     public static final byte[] SAMPLE_IMAGE_BYTES = "fake-image-binary-payload".getBytes(StandardCharsets.UTF_8);
 
     private AssessmentTestResources() {
@@ -214,6 +217,19 @@ public final class AssessmentTestResources {
         problemDetail.setTitle("Bad Request");
         problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/bad-request"));
         problemDetail.setInstance(URI.create(instancePath));
+        problemDetail.setProperty("timestamp", FIXED_TIME);
+        return problemDetail;
+    }
+
+    public static ProblemDetail expectedValidationProblemDetail(Map<String, String> errors, String instancePath) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "Input validation failed"
+        );
+        problemDetail.setTitle("Validation Error");
+        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/validation"));
+        problemDetail.setInstance(URI.create(instancePath));
+        problemDetail.setProperty("errors", errors);
         problemDetail.setProperty("timestamp", FIXED_TIME);
         return problemDetail;
     }

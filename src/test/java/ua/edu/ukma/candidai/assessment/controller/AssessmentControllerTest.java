@@ -2,23 +2,22 @@ package ua.edu.ukma.candidai.assessment.controller;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
-import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.util.MimeType;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.ObjectMapper;
 import ua.edu.ukma.candidai.assessment.dto.AiAnalysisHistoryItem;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
@@ -117,9 +116,7 @@ class AssessmentControllerTest {
         DocumentAnalysisResult expected = aCompletedDocumentResult();
 
         when(documentVisionAnalysisService.analyzeDocument(
-                any(Resource.class),
-                any(MimeType.class),
-                eq("aws-certificate.png"),
+                any(MultipartFile.class),
                 isNull(),
                 isNull(),
                 isNull()
@@ -137,7 +134,10 @@ class AssessmentControllerTest {
     @DisplayName("POST /api/v1/assessments/analyze-document - should return 400 ProblemDetail for empty file")
     void givenEmptyFile_analyzeDocument_shouldReturn400BadRequest() throws Exception {
         MockMultipartFile emptyFile = anEmptyPngFile();
-        ProblemDetail expected = expectedBadRequestProblemDetail("Cannot analyze empty file", ANALYZE_DOCUMENT_URL);
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", "Cannot analyze empty file"),
+                ANALYZE_DOCUMENT_URL
+        );
 
         MvcResult result = mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL).file(emptyFile))
                 .andExpect(status().isBadRequest())
@@ -152,8 +152,8 @@ class AssessmentControllerTest {
     @DisplayName("POST /api/v1/assessments/analyze-document - should return 400 ProblemDetail for unsupported MIME")
     void givenUnsupportedFileType_analyzeDocument_shouldReturn400BadRequest() throws Exception {
         MockMultipartFile pdfFile = anUnsupportedPdfFile();
-        ProblemDetail expected = expectedBadRequestProblemDetail(
-                "Unsupported file format 'application/pdf'. Allowed formats: image/png, image/jpeg, image/webp",
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", UNSUPPORTED_PDF_ERROR),
                 ANALYZE_DOCUMENT_URL
         );
 
@@ -167,14 +167,14 @@ class AssessmentControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/v1/assessments/history - should pass normalized filters and pageable and return 200 Ok")
+    @DisplayName("GET /api/v1/assessments/history - should delegate filters and pageable and return 200 Ok")
     void givenHistoryFilters_getAnalysisHistory_shouldReturnPagedItems() throws Exception {
         AiAnalysisHistoryItem expectedItem = aVisionHistoryItem();
         Pageable expectedPageable = PageRequest.of(0, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "createdAt"));
 
         when(assessmentService.getAnalysisHistory(
                 AiAnalysisStatus.COMPLETED,
-                MediaType.IMAGE_PNG_VALUE,
+                " IMAGE/PNG ",
                 expectedPageable
         )).thenReturn(new PageImpl<>(List.of(expectedItem), expectedPageable, 1));
 
