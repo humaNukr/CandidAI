@@ -1,5 +1,9 @@
 package ua.edu.ukma.candidai.assessment.service;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -7,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
+import ua.edu.ukma.candidai.assessment.validation.AiPayloadValidator;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.vacancy.VacancyDetails;
 
@@ -41,31 +46,26 @@ public class GeminiAiScreeningService implements AiScreeningService {
 
     private final ChatClient screeningChatClient;
     private final CommonGenerator commonGenerator;
+    private final AiPayloadValidator aiPayloadValidator;
 
     @Override
     public AiScreeningResult screenCandidate(UUID applicationId, String resumeText, VacancyDetails vacancy) {
         try {
             log.info("Sending screening request via Spring AI ChatClient for application: {}", applicationId);
 
-            ScreeningEvaluationPayload payload = screeningChatClient.prompt()
-                    .user(userSpec -> userSpec
-                            .text(USER_PROMPT_TEMPLATE)
-                            .param("title", nullToEmpty(vacancy.title()))
-                            .param("seniority", nullToEmpty(vacancy.seniorityLevel()))
-                            .param("description", nullToEmpty(vacancy.description()))
-                            .param("requiredSkills", String.valueOf(vacancy.requiredSkills()))
-                            .param("preferredSkills", String.valueOf(vacancy.preferredSkills()))
-                            .param("resumeText", nullToEmpty(resumeText)))
-                    .call()
-                    .entity(ScreeningEvaluationPayload.class);
-
-            if (payload == null) {
-                String error = "Empty response received from AI model.";
-                log.warn(error);
-                return AiScreeningResult.failed(applicationId, vacancy.id(), error, commonGenerator.now());
-            }
-
-            payload.validate();
+            ScreeningEvaluationPayload payload = aiPayloadValidator.validateOrThrow(
+                    screeningChatClient.prompt()
+                            .user(userSpec -> userSpec
+                                    .text(USER_PROMPT_TEMPLATE)
+                                    .param("title", nullToEmpty(vacancy.title()))
+                                    .param("seniority", nullToEmpty(vacancy.seniorityLevel()))
+                                    .param("description", nullToEmpty(vacancy.description()))
+                                    .param("requiredSkills", formatSkills(vacancy.requiredSkills()))
+                                    .param("preferredSkills", formatSkills(vacancy.preferredSkills()))
+                                    .param("resumeText", nullToEmpty(resumeText)))
+                            .call()
+                            .entity(ScreeningEvaluationPayload.class)
+            );
 
             log.info("Received screening response for application {}: score={}/100, passed={}",
                     applicationId, payload.matchingScore(), payload.passed());
@@ -92,24 +92,25 @@ public class GeminiAiScreeningService implements AiScreeningService {
         return value != null ? value : "";
     }
 
+    private String formatSkills(List<String> skills) {
+        return skills != null ? skills.toString() : "[]";
+    }
+
     public record ScreeningEvaluationPayload(
+            @NotNull(message = "Matching score must be between 0 and 100")
+            @Min(value = MIN_SCORE, message = "Matching score must be between 0 and 100")
+            @Max(value = MAX_SCORE, message = "Matching score must be between 0 and 100")
             Integer matchingScore,
+
+            @NotNull(message = "Passed flag must not be null")
             Boolean passed,
+
+            @NotBlank(message = "Summary must not be blank")
             String summary,
+
             List<String> strengths,
             List<String> weaknesses,
             List<String> suggestedQuestions
     ) {
-        public void validate() {
-            if (matchingScore == null || matchingScore < MIN_SCORE || matchingScore > MAX_SCORE) {
-                throw new IllegalStateException("Matching score must be between 0 and 100: " + matchingScore);
-            }
-            if (passed == null) {
-                throw new IllegalStateException("Passed flag must not be null");
-            }
-            if (summary == null || summary.isBlank()) {
-                throw new IllegalStateException("Summary must not be blank");
-            }
-        }
     }
 }

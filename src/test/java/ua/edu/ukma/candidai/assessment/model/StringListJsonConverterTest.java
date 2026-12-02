@@ -1,9 +1,11 @@
 package ua.edu.ukma.candidai.assessment.model;
 
+import jakarta.validation.Validation;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisPayload;
+import ua.edu.ukma.candidai.assessment.validation.AiPayloadValidator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,6 +16,9 @@ class StringListJsonConverterTest {
     private static final int VALID_SCORE = 80;
 
     private final StringListJsonConverter converter = new StringListJsonConverter();
+    private final AiPayloadValidator payloadValidator = new AiPayloadValidator(
+            Validation.buildDefaultValidatorFactory().getValidator()
+    );
 
     @Test
     @DisplayName("convertToDatabaseColumn and convertToEntityAttribute - should round-trip string lists")
@@ -59,8 +64,8 @@ class StringListJsonConverterTest {
     }
 
     @Test
-    @DisplayName("DocumentAnalysisPayload.validate - should reject invalid score or blank fields")
-    void givenInvalidPayloads_validate_shouldThrowIllegalStateException() {
+    @DisplayName("AiPayloadValidator.validateOrThrow - should reject invalid score or blank fields")
+    void givenInvalidPayloads_validateOrThrow_shouldThrowIllegalStateException() {
         DocumentAnalysisPayload badScore = new DocumentAnalysisPayload(
                 "CERTIFICATE", INVALID_HIGH_SCORE, "Summary", List.of(), "PROCEED", false
         );
@@ -71,13 +76,13 @@ class StringListJsonConverterTest {
                 "CERTIFICATE", VALID_SCORE, "Summary", List.of(), "", false
         );
 
-        assertThatThrownBy(badScore::validate)
+        assertThatThrownBy(() -> payloadValidator.validateOrThrow(badScore))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Matching score");
-        assertThatThrownBy(blankSummary::validate)
+        assertThatThrownBy(() -> payloadValidator.validateOrThrow(blankSummary))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Summary");
-        assertThatThrownBy(blankRecommendation::validate)
+        assertThatThrownBy(() -> payloadValidator.validateOrThrow(blankRecommendation))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Recommendation");
     }

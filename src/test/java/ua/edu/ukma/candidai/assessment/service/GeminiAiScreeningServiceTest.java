@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.assessment.service;
 
+import jakarta.validation.Validation;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import ua.edu.ukma.candidai.assessment.config.AssessmentConfig;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
 import ua.edu.ukma.candidai.assessment.dto.ScreeningStatus;
+import ua.edu.ukma.candidai.assessment.validation.AiPayloadValidator;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.vacancy.VacancyDetails;
 
@@ -34,6 +36,7 @@ class GeminiAiScreeningServiceTest {
 
     private ChatModel chatModel;
     private CommonGenerator commonGenerator;
+    private AiPayloadValidator aiPayloadValidator;
     private GeminiAiScreeningService service;
 
     @BeforeEach
@@ -42,9 +45,10 @@ class GeminiAiScreeningServiceTest {
         when(chatModel.getOptions()).thenCallRealMethod();
         commonGenerator = mock(CommonGenerator.class);
         when(commonGenerator.now()).thenReturn(NOW);
+        aiPayloadValidator = new AiPayloadValidator(Validation.buildDefaultValidatorFactory().getValidator());
 
         ChatClient chatClient = new AssessmentConfig().screeningChatClient(ChatClient.builder(chatModel));
-        service = new GeminiAiScreeningService(chatClient, commonGenerator);
+        service = new GeminiAiScreeningService(chatClient, commonGenerator, aiPayloadValidator);
     }
 
     @Test
@@ -52,7 +56,9 @@ class GeminiAiScreeningServiceTest {
     void givenUnavailableChatModel_screenCandidate_shouldReturnFailedStatus() {
         ChatModel unavailable = new AssessmentConfig().unavailableChatModel();
         ChatClient chatClient = new AssessmentConfig().screeningChatClient(ChatClient.builder(unavailable));
-        GeminiAiScreeningService unconfiguredService = new GeminiAiScreeningService(chatClient, commonGenerator);
+        GeminiAiScreeningService unconfiguredService = new GeminiAiScreeningService(
+                chatClient, commonGenerator, aiPayloadValidator
+        );
 
         AiScreeningResult result = unconfiguredService.screenCandidate(
                 APP_ID, "Experienced developer with Java and Spring Boot expertise", sampleVacancy()
@@ -142,6 +148,35 @@ class GeminiAiScreeningServiceTest {
 
         assertThat(result.status()).isEqualTo(ScreeningStatus.FAILED);
         assertThat(result.errorMessage()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("screenCandidate - should format null skill lists as [] in prompt")
+    void givenNullVacancySkills_screenCandidate_shouldFormatEmptyListsInPrompt() {
+        String payloadJson = """
+                {
+                  "matchingScore": 75,
+                  "passed": true,
+                  "summary": "Solid fit",
+                  "strengths": ["Java"],
+                  "weaknesses": [],
+                  "suggestedQuestions": ["Q1"]
+                }
+                """;
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(payloadJson)))));
+        VacancyDetails vacancyWithNullSkills = new VacancyDetails(
+                VACANCY_ID, "Java Dev", "Backend", null, null, "Middle"
+        );
+
+        AiScreeningResult result = service.screenCandidate(APP_ID, "Java resume", vacancyWithNullSkills);
+
+        assertThat(result.status()).isEqualTo(ScreeningStatus.COMPLETED);
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertThat(promptCaptor.getValue().getContents())
+                .contains("Required Skills: []")
+                .contains("Preferred Skills: []");
     }
 
     private VacancyDetails sampleVacancy() {

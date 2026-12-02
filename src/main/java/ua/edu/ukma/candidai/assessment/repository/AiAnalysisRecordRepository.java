@@ -6,6 +6,8 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
@@ -15,33 +17,25 @@ public interface AiAnalysisRecordRepository extends JpaRepository<AiAnalysisReco
 
     Optional<AiAnalysisRecord> findTopByApplicationIdOrderByCreatedAtDesc(UUID applicationId);
 
-    List<AiAnalysisRecord> findAllByApplicationIdOrderByCreatedAtDesc(UUID applicationId);
-
-    Page<AiAnalysisRecord> findByStatus(AiAnalysisStatus status, Pageable pageable);
-
-    Page<AiAnalysisRecord> findByContentType(String contentType, Pageable pageable);
-
-    Page<AiAnalysisRecord> findByStatusAndContentType(
-            AiAnalysisStatus status,
-            String contentType,
-            Pageable pageable
+    Optional<AiAnalysisRecord> findTopByApplicationIdAndCategoryOrderByCreatedAtDesc(
+            UUID applicationId,
+            String category
     );
 
-    default Page<AiAnalysisRecord> findHistory(
-            AiAnalysisStatus status,
-            String contentType,
+    List<AiAnalysisRecord> findAllByApplicationIdOrderByCreatedAtDesc(UUID applicationId);
+
+    @Query("""
+            SELECT r FROM AiAnalysisRecord r
+            WHERE (:status IS NULL OR r.status = :status)
+              AND (
+                CAST(:contentType AS string) IS NULL
+                OR TRIM(CAST(:contentType AS string)) = ''
+                OR LOWER(r.contentType) = LOWER(TRIM(CAST(:contentType AS string)))
+              )
+            """)
+    Page<AiAnalysisRecord> findHistory(
+            @Param("status") AiAnalysisStatus status,
+            @Param("contentType") String contentType,
             Pageable pageable
-    ) {
-        String normalizedContentType = (contentType == null || contentType.isBlank()) ? null : contentType.trim();
-        if (status != null && normalizedContentType != null) {
-            return findByStatusAndContentType(status, normalizedContentType, pageable);
-        }
-        if (status != null) {
-            return findByStatus(status, pageable);
-        }
-        if (normalizedContentType != null) {
-            return findByContentType(normalizedContentType, pageable);
-        }
-        return findAll(pageable);
-    }
+    );
 }

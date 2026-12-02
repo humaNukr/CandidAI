@@ -115,7 +115,11 @@ public class AssessmentServiceImpl implements AssessmentService {
     public AiScreeningResult getScreeningResult(UUID applicationId) {
         log.info("Fetching screening report for application: {}", applicationId);
         log.debug("Querying screening repository for applicationId: {}", applicationId);
-        return aiAnalysisRecordRepository.findTopByApplicationIdOrderByCreatedAtDesc(applicationId)
+        return aiAnalysisRecordRepository
+                .findTopByApplicationIdAndCategoryOrderByCreatedAtDesc(
+                        applicationId,
+                        AiAnalysisRecord.RESUME_SCREENING_CATEGORY
+                )
                 .map(AiAnalysisRecord::toScreeningResult)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Screening result not found for application: " + applicationId

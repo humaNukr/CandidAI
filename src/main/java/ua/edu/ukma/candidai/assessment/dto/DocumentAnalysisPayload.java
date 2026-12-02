@@ -1,22 +1,32 @@
 package ua.edu.ukma.candidai.assessment.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 @Schema(description = "Structured result of multimodal AI document/image analysis")
 public record DocumentAnalysisPayload(
+        @NotBlank(message = "Document category must not be blank")
         @Schema(description = "Detected document category", example = "CERTIFICATE")
         String documentCategory,
 
+        @NotNull(message = "Matching score must be between 0 and 100")
+        @Min(value = MIN_SCORE, message = "Matching score must be between 0 and 100")
+        @Max(value = MAX_SCORE, message = "Matching score must be between 0 and 100")
         @Schema(description = "Relevance or quality matching score (0 to 100)", example = "86")
         Integer matchingScore,
 
+        @NotBlank(message = "Summary must not be blank")
         @Schema(description = "Concise summary of the visual document contents")
         String summary,
 
         @Schema(description = "Key skills, technologies, or credentials extracted from the document")
         List<String> keySkills,
 
+        @NotBlank(message = "Recommendation must not be blank")
         @Schema(description = "Recruiter recommendation based on the document", example = "PROCEED_TO_INTERVIEW")
         String recommendation,
 
@@ -55,20 +65,5 @@ public record DocumentAnalysisPayload(
                 recommendation.trim(),
                 false
         );
-    }
-
-    public void validate() {
-        if (documentCategory == null || documentCategory.isBlank()) {
-            throw new IllegalStateException("Document category must not be blank");
-        }
-        if (matchingScore == null || matchingScore < MIN_SCORE || matchingScore > MAX_SCORE) {
-            throw new IllegalStateException("Matching score must be between 0 and 100: " + matchingScore);
-        }
-        if (summary == null || summary.isBlank()) {
-            throw new IllegalStateException("Summary must not be blank");
-        }
-        if (recommendation == null || recommendation.isBlank()) {
-            throw new IllegalStateException("Recommendation must not be blank");
-        }
     }
 }

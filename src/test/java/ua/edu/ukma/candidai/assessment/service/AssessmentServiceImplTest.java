@@ -215,26 +215,36 @@ class AssessmentServiceImplTest {
                 RECORD_ID, expected, "jane.pdf", "application/pdf", 120L
         );
 
-        when(aiAnalysisRecordRepository.findTopByApplicationIdOrderByCreatedAtDesc(APP_ID))
-                .thenReturn(Optional.of(record));
+        when(aiAnalysisRecordRepository.findTopByApplicationIdAndCategoryOrderByCreatedAtDesc(
+                APP_ID,
+                AiAnalysisRecord.RESUME_SCREENING_CATEGORY
+        )).thenReturn(Optional.of(record));
 
         AiScreeningResult actual = assessmentService.getScreeningResult(APP_ID);
 
         assertThat(actual).isEqualTo(expected);
-        verify(aiAnalysisRecordRepository).findTopByApplicationIdOrderByCreatedAtDesc(APP_ID);
+        verify(aiAnalysisRecordRepository).findTopByApplicationIdAndCategoryOrderByCreatedAtDesc(
+                APP_ID,
+                AiAnalysisRecord.RESUME_SCREENING_CATEGORY
+        );
     }
 
     @Test
     @DisplayName("getScreeningResult - should throw ResourceNotFoundException when not found")
     void givenNonExistentId_getScreeningResult_shouldThrowException() {
-        when(aiAnalysisRecordRepository.findTopByApplicationIdOrderByCreatedAtDesc(APP_ID))
-                .thenReturn(Optional.empty());
+        when(aiAnalysisRecordRepository.findTopByApplicationIdAndCategoryOrderByCreatedAtDesc(
+                APP_ID,
+                AiAnalysisRecord.RESUME_SCREENING_CATEGORY
+        )).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> assessmentService.getScreeningResult(APP_ID))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("Screening result not found");
 
-        verify(aiAnalysisRecordRepository).findTopByApplicationIdOrderByCreatedAtDesc(APP_ID);
+        verify(aiAnalysisRecordRepository).findTopByApplicationIdAndCategoryOrderByCreatedAtDesc(
+                APP_ID,
+                AiAnalysisRecord.RESUME_SCREENING_CATEGORY
+        );
     }
 
     @Test
