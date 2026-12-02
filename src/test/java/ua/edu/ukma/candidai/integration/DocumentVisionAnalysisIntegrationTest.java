@@ -223,7 +223,7 @@ class DocumentVisionAnalysisIntegrationTest {
     @DisplayName("POST /analyze-document - should return 400 ProblemDetail for file exceeding 10MB")
     void givenOversizedFile_analyzeDocument_shouldReturn400WithoutPersisting() throws Exception {
         ProblemDetail expected = expectedValidationProblemDetail(
-                Map.of("file", "File size exceeds 10MB limit"),
+                Map.of("file", "Розмір файлу перевищує ліміт у 10 МБ"),
                 ANALYZE_DOCUMENT_URL
         );
 

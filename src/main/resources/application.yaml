@@ -21,8 +21,8 @@ spring:
     timeout-per-shutdown-phase: 30s
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 12MB
+      max-file-size: 12MB
+      max-request-size: 15MB
   jackson:
     deserialization:
       FAIL_ON_UNKNOWN_PROPERTIES: true

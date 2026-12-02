@@ -11,7 +11,6 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.MimeType;
 import org.springframework.web.multipart.MultipartFile;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisPayload;
@@ -51,7 +50,6 @@ public class DocumentVisionAnalysisService {
     private final CommonGenerator commonGenerator;
     private final AiPayloadValidator aiPayloadValidator;
 
-    @Transactional(rollbackFor = IOException.class)
     public DocumentAnalysisResult analyzeDocument(
             MultipartFile file,
             UUID applicationId,
@@ -70,7 +68,6 @@ public class DocumentVisionAnalysisService {
         );
     }
 
-    @Transactional
     public DocumentAnalysisResult analyzeDocument(
             Resource resource,
             MimeType mimeType,
@@ -79,7 +76,6 @@ public class DocumentVisionAnalysisService {
         return analyzeDocument(resource, mimeType, fileName, null, null, null);
     }
 
-    @Transactional
     public DocumentAnalysisResult analyzeDocument(
             Resource resource,
             MimeType mimeType,

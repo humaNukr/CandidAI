@@ -46,7 +46,7 @@ flowchart LR
 ### 2.3. REST API та тестування (Блок 3)
 
 1. У [`AssessmentController.java`](../src/main/java/ua/edu/ukma/candidai/assessment/controller/AssessmentController.java) додано (доступ `RECRUITER`, `ADMIN`):
-   - `POST /api/v1/assessments/analyze-document` (`multipart/form-data`): валідація файлу винесена в кастомну Bean Validation анотацію [`@ValidImageFile`](../src/main/java/ua/edu/ukma/candidai/assessment/validation/ValidImageFile.java) + [`ImageFileValidator`](../src/main/java/ua/edu/ukma/candidai/assessment/validation/ImageFileValidator.java) із перевіркою magic bytes та нормалізацією MIME через [`ImageFormat`](../src/main/java/ua/edu/ukma/candidai/assessment/validation/ImageFormat.java) (непорожній файл, ліміт `10MB`, типи `image/png`, `image/jpeg`, `image/webp` та i18n-повідомлення -> `400 Validation Error` `ProblemDetail` через `HandlerMethodValidationException`).
+   - `POST /api/v1/assessments/analyze-document` (`multipart/form-data`): валідація файлу винесена в кастомну Bean Validation анотацію [`@ValidImageFile`](../src/main/java/ua/edu/ukma/candidai/assessment/validation/ValidImageFile.java) + [`ImageFileValidator`](../src/main/java/ua/edu/ukma/candidai/assessment/validation/ImageFileValidator.java) із перевіркою magic bytes та нормалізацією MIME через [`ImageFormat`](../src/main/java/ua/edu/ukma/candidai/assessment/validation/ImageFormat.java) (непорожній файл, ліміт `10MB`, типи `image/png`, `image/jpeg`, `image/webp` та локалізовані повідомлення з [`messages.properties`](../src/main/resources/messages.properties) -> `400 Validation Error` `ProblemDetail` через `HandlerMethodValidationException`; перевищення multipart-ліміту Tomcat `12MB` також перехоплюється через `MaxUploadSizeExceededException` у [`GlobalExceptionHandler.java`](../src/main/java/ua/edu/ukma/candidai/common/exception/GlobalExceptionHandler.java)).
    - `GET /api/v1/assessments/history`: фільтрація за `status`, `contentType` та `Pageable` (`size=20`, `sort=createdAt,desc`); невалідні поля сортування обробляються у [`GlobalExceptionHandler.java`](../src/main/java/ua/edu/ukma/candidai/common/exception/GlobalExceptionHandler.java) (`400 Bad Request`).
 2. [`AssessmentServiceImpl.java`](../src/main/java/ua/edu/ukma/candidai/assessment/service/AssessmentServiceImpl.java) у `getScreeningResult` фільтрує записи за категорією `RESUME_SCREENING`, щоб аналіз окремих документів із `applicationId` не перекривав результат скринінгу резюме.
 3. Наскрізні тести реалізовано в [`DocumentVisionAnalysisIntegrationTest.java`](../src/test/java/ua/edu/ukma/candidai/integration/DocumentVisionAnalysisIntegrationTest.java) з `@Primary TestStubChatModel` ([`ExternalServicesStubConfiguration.java`](../src/test/java/ua/edu/ukma/candidai/common/wiremock/ExternalServicesStubConfiguration.java)) і реальним PostgreSQL у Testcontainers: перевірено успішний аналіз із перевіркою `Media` у `Prompt`, збереження та фільтрацію історії, `400` на невалідний формат/розмір/сортування, `200 FALLBACK` при винятку моделі, `401` та `403`.
@@ -106,10 +106,11 @@ curl -s -X POST http://localhost:8091/api/v1/assessments/analyze-document \
 {
   "detail": "Input validation failed",
   "errors": {
-    "file": "Unsupported file format 'application/pdf'. Allowed formats: image/png, image/jpeg, image/webp"
+    "file": "Непідтримуваний або пошкоджений формат зображення. Дозволені формати: image/png, image/jpeg, image/webp"
   },
   "instance": "/api/v1/assessments/analyze-document",
   "status": 400,
+  "timestamp": "2026-12-01T22:41:12.405192100Z",
   "title": "Validation Error",
   "type": "https://candidai.ukma.edu.ua/errors/validation"
 }
@@ -125,6 +126,8 @@ curl -s -X POST http://localhost:8091/api/v1/assessments/analyze-document \
 ```json
 {
   "id": "e885cc5b-0599-4128-abcb-693f29319f3e",
+  "applicationId": null,
+  "vacancyId": null,
   "fileName": "sample.png",
   "contentType": "image/png",
   "status": "FALLBACK",
@@ -137,7 +140,8 @@ curl -s -X POST http://localhost:8091/api/v1/assessments/analyze-document \
     "fallback": true
   },
   "errorMessage": "AI document vision analysis failed: Gemini API key is not configured. AI screening is unavailable.",
-  "processingTimeMs": 114
+  "processingTimeMs": 114,
+  "createdAt": "2026-12-01T22:41:35.218403900Z"
 }
 ```
 
@@ -152,13 +156,19 @@ curl -s "http://localhost:8091/api/v1/assessments/history?status=COMPLETED&conte
   "content": [
     {
       "id": "87d29ba1-b619-4f0c-b03d-d84aa9c83de0",
+      "applicationId": null,
+      "vacancyId": null,
       "fileName": "certificate.png",
       "contentType": "image/png",
       "status": "COMPLETED",
       "matchingScore": 90,
       "passed": true,
+      "summary": "The document is a Certificate of Achievement awarded to Taras Shevchenko for the AWS Certified Solutions Architect - Associate credential. It also lists verified technical skills including Java 25, Spring Boot, PostgreSQL, and Docker, which strongly align with the backend Java and cloud requirements.",
       "category": "CERTIFICATE",
       "recommendation": "PROCEED_TO_INTERVIEW",
+      "strengths": [],
+      "weaknesses": [],
+      "suggestedQuestions": [],
       "extractedHighlights": [
         "AWS Certified Solutions Architect - Associate",
         "Java 25",
@@ -166,13 +176,36 @@ curl -s "http://localhost:8091/api/v1/assessments/history?status=COMPLETED&conte
         "PostgreSQL",
         "Docker"
       ],
-      "processingTimeMs": 1514
+      "errorMessage": null,
+      "processingTimeMs": 1514,
+      "createdAt": "2026-12-01T22:40:49.010026800Z"
     }
   ],
-  "number": 0,
-  "size": 5,
+  "pageable": {
+    "pageNumber": 0,
+    "pageSize": 5,
+    "sort": {
+      "empty": false,
+      "sorted": true,
+      "unsorted": false
+    },
+    "offset": 0,
+    "paged": true,
+    "unpaged": false
+  },
+  "last": true,
   "totalElements": 1,
-  "totalPages": 1
+  "totalPages": 1,
+  "size": 5,
+  "number": 0,
+  "sort": {
+    "empty": false,
+    "sorted": true,
+    "unsorted": false
+  },
+  "first": true,
+  "numberOfElements": 1,
+  "empty": false
 }
 ```
 

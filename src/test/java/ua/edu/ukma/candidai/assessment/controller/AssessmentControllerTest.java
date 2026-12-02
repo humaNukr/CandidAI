@@ -135,11 +135,31 @@ class AssessmentControllerTest {
     void givenEmptyFile_analyzeDocument_shouldReturn400BadRequest() throws Exception {
         MockMultipartFile emptyFile = anEmptyPngFile();
         ProblemDetail expected = expectedValidationProblemDetail(
-                Map.of("file", "Cannot analyze empty file"),
+                Map.of("file", "Неможливо проаналізувати порожній файл"),
                 ANALYZE_DOCUMENT_URL
         );
 
         MvcResult result = mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL).file(emptyFile))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        verifyNoInteractions(documentVisionAnalysisService);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/assessments/analyze-document - should localize validation message for lang=en")
+    void givenEnglishLangParamAndEmptyFile_analyzeDocument_shouldReturnEnglish400BadRequest() throws Exception {
+        MockMultipartFile emptyFile = anEmptyPngFile();
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", "Cannot analyze empty file"),
+                ANALYZE_DOCUMENT_URL
+        );
+
+        MvcResult result = mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL)
+                        .file(emptyFile)
+                        .param("lang", "en"))
                 .andExpect(status().isBadRequest())
                 .andReturn();
 

@@ -29,8 +29,9 @@ public final class AssessmentTestResources {
     public static final long SAMPLE_PROCESSING_TIME_MS = 420L;
     public static final int OVERSIZED_BYTES_LENGTH = (10 * 1024 * 1024) + 1;
     public static final String UNSUPPORTED_PDF_ERROR
-            = "Unsupported or invalid image format. Allowed formats: image/png, image/jpeg, image/webp";
-    public static final String CONTENT_MISMATCH_ERROR = "File content does not match declared image format";
+            = "Непідтримуваний або пошкоджений формат зображення. Дозволені формати: image/png, image/jpeg, image/webp";
+    public static final String CONTENT_MISMATCH_ERROR
+            = "Вміст файлу не відповідає задекларованому формату зображення";
     public static final byte[] SAMPLE_PNG_BYTES = {
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D
     };
