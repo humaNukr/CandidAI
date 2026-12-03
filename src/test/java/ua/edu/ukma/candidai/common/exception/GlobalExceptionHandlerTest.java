@@ -10,6 +10,7 @@ import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.net.URI;
 import java.util.Map;
@@ -17,6 +18,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class GlobalExceptionHandlerTest {
+
+    private static final long MAX_UPLOAD_TEST_BYTES = 12L * 1024 * 1024;
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
@@ -129,6 +132,23 @@ class GlobalExceptionHandlerTest {
         assertThat(problem.getDetail()).isEqualTo("Access denied: path traversal attempt");
         assertThat(problem.getType()).isEqualTo(URI.create("https://candidai.ukma.edu.ua/errors/forbidden"));
         assertThat(problem.getProperties()).containsKey("timestamp");
+    }
+
+    @Test
+    @DisplayName("handleMaxUploadSize should return 400 Validation Error ProblemDetail")
+    void givenMaxUploadSizeExceededException_handleMaxUploadSize_shouldReturn400ValidationProblemDetail() {
+        MaxUploadSizeExceededException ex = new MaxUploadSizeExceededException(MAX_UPLOAD_TEST_BYTES);
+
+        ProblemDetail problem = handler.handleMaxUploadSize(ex);
+
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(problem.getTitle()).isEqualTo("Validation Error");
+        assertThat(problem.getDetail()).isEqualTo("Input validation failed");
+        assertThat(problem.getType()).isEqualTo(URI.create("https://candidai.ukma.edu.ua/errors/validation"));
+        assertThat(problem.getProperties()).containsKey("errors");
+        @SuppressWarnings("unchecked")
+        Map<String, String> errors = (Map<String, String>) problem.getProperties().get("errors");
+        assertThat(errors).containsEntry("file", "Розмір файлу перевищує ліміт у 10 МБ");
     }
 
     @SuppressWarnings("unused")

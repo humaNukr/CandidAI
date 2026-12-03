@@ -1,69 +1,67 @@
 package ua.edu.ukma.candidai.assessment.service;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
-import tools.jackson.databind.ObjectMapper;
-import ua.edu.ukma.candidai.assessment.config.GeminiProperties;
-import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
-import ua.edu.ukma.candidai.assessment.dto.ScreeningStatus;
-import ua.edu.ukma.candidai.common.util.CommonGenerator;
-import ua.edu.ukma.candidai.vacancy.VacancyDetails;
-
+import jakarta.validation.Validation;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import ua.edu.ukma.candidai.assessment.config.AssessmentConfig;
+import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
+import ua.edu.ukma.candidai.assessment.dto.ScreeningStatus;
+import ua.edu.ukma.candidai.assessment.validation.AiPayloadValidator;
+import ua.edu.ukma.candidai.common.util.CommonGenerator;
+import ua.edu.ukma.candidai.vacancy.VacancyDetails;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class GeminiAiScreeningServiceTest {
 
     private static final UUID APP_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID VACANCY_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
     private static final Instant NOW = Instant.parse("2026-09-21T10:00:00Z");
+    private static final int EXPECTED_SCORE = 90;
 
-    private RestClient.Builder restClientBuilder;
-    private MockRestServiceServer mockServer;
-    private ObjectMapper objectMapper;
+    private ChatModel chatModel;
     private CommonGenerator commonGenerator;
+    private AiPayloadValidator aiPayloadValidator;
+    private GeminiAiScreeningService service;
 
     @BeforeEach
     void setUp() {
-        restClientBuilder = RestClient.builder().baseUrl("https://generativelanguage.googleapis.com");
-        mockServer = MockRestServiceServer.bindTo(restClientBuilder).build();
-        objectMapper = new ObjectMapper();
+        chatModel = mock(ChatModel.class);
+        when(chatModel.getOptions()).thenCallRealMethod();
         commonGenerator = mock(CommonGenerator.class);
         when(commonGenerator.now()).thenReturn(NOW);
+        aiPayloadValidator = new AiPayloadValidator(Validation.buildDefaultValidatorFactory().getValidator());
+
+        ChatClient chatClient = new AssessmentConfig().screeningChatClient(ChatClient.builder(chatModel));
+        service = new GeminiAiScreeningService(chatClient, commonGenerator, aiPayloadValidator);
     }
 
     @Test
-    @DisplayName("screenCandidate - should return FAILED status when API key is null or blank")
-    void givenNoApiKey_screenCandidate_shouldReturnFailedStatus() {
-        GeminiProperties properties = new GeminiProperties(
-                null, "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com", 15
-        );
-        GeminiAiScreeningService service = new GeminiAiScreeningService(
-                restClientBuilder.build(), properties, objectMapper, commonGenerator
-        );
-
-        VacancyDetails vacancy = new VacancyDetails(
-                VACANCY_ID, "Senior Java Engineer", "Core banking backend",
-                List.of("Java", "Spring Boot", "PostgreSQL"), List.of("Docker"), "Senior"
+    @DisplayName("screenCandidate - should return FAILED status when using unconfigured fallback ChatModel")
+    void givenUnavailableChatModel_screenCandidate_shouldReturnFailedStatus() {
+        ChatModel unavailable = new AssessmentConfig().unavailableChatModel();
+        ChatClient chatClient = new AssessmentConfig().screeningChatClient(ChatClient.builder(unavailable));
+        GeminiAiScreeningService unconfiguredService = new GeminiAiScreeningService(
+                chatClient, commonGenerator, aiPayloadValidator
         );
 
-        AiScreeningResult result = service.screenCandidate(
-                APP_ID, "Experienced developer with Java and Spring Boot expertise", vacancy
+        AiScreeningResult result = unconfiguredService.screenCandidate(
+                APP_ID, "Experienced developer with Java and Spring Boot expertise", sampleVacancy()
         );
 
         assertThat(result.applicationId()).isEqualTo(APP_ID);
@@ -73,182 +71,122 @@ class GeminiAiScreeningServiceTest {
     }
 
     @Test
-    @DisplayName("screenCandidate - should parse structured Gemini JSON response successfully")
-    void givenApiKeyAndValidGeminiResponse_screenCandidate_shouldReturnParsedResult() {
-        GeminiProperties properties = new GeminiProperties(
-                "test-api-key", "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com", 15
-        );
-        GeminiAiScreeningService service = new GeminiAiScreeningService(
-                restClientBuilder.build(), properties, objectMapper, commonGenerator
-        );
-
-        VacancyDetails vacancy = new VacancyDetails(
-                VACANCY_ID, "Senior Java Engineer", "Core banking backend",
-                List.of("Java", "Spring Boot"), List.of("Docker"), "Senior"
-        );
-
-        String payloadJson = "{\"matchingScore\": 90, \"passed\": true, \"summary\": \"Excellent\", "
-                + "\"strengths\": [\"Java\"], \"weaknesses\": [], \"suggestedQuestions\": [\"Q1\"]}";
-        String geminiResponseBody = """
+    @DisplayName("screenCandidate - should map structured Spring AI response into AiScreeningResult")
+    void givenValidChatModelResponse_screenCandidate_shouldReturnParsedResult() {
+        String payloadJson = """
                 {
-                  "candidates": [
-                    {
-                      "content": {
-                        "parts": [
-                          {
-                            "text": %s
-                          }
-                        ]
-                      }
-                    }
-                  ]
+                  "matchingScore": 90,
+                  "passed": true,
+                  "summary": "Excellent",
+                  "strengths": ["Java"],
+                  "weaknesses": [],
+                  "suggestedQuestions": ["Q1"]
                 }
-                """.formatted(objectMapper.writeValueAsString(payloadJson));
-
-        String expectedUri = "https://generativelanguage.googleapis.com"
-                + "/v1beta/models/gemini-3.5-flash-lite:generateContent";
-
-        mockServer.expect(requestTo(expectedUri))
-                .andExpect(method(HttpMethod.POST))
-                .andExpect(header("x-goog-api-key", "test-api-key"))
-                .andRespond(withSuccess(geminiResponseBody, MediaType.APPLICATION_JSON));
+                """;
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(payloadJson)))));
 
         AiScreeningResult result = service.screenCandidate(
-                APP_ID, "Strong Java engineer", vacancy
+                APP_ID, "Strong Java engineer with {braces}", sampleVacancy()
         );
 
         assertThat(result.applicationId()).isEqualTo(APP_ID);
         assertThat(result.status()).isEqualTo(ScreeningStatus.COMPLETED);
-        assertThat(result.matchingScore()).isEqualTo(90);
+        assertThat(result.matchingScore()).isEqualTo(EXPECTED_SCORE);
         assertThat(result.passed()).isTrue();
         assertThat(result.summary()).isEqualTo("Excellent");
         assertThat(result.strengths()).containsExactly("Java");
         assertThat(result.suggestedQuestions()).containsExactly("Q1");
 
-        mockServer.verify();
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertThat(promptCaptor.getValue().getContents()).contains("Senior Java Engineer");
+        assertThat(promptCaptor.getValue().getContents()).contains("Strong Java engineer");
     }
 
     @Test
-    @DisplayName("screenCandidate - should return FAILED status when Gemini server returns 500 error")
-    void givenApiServerError_screenCandidate_shouldReturnFailedStatus() {
-        GeminiProperties properties = new GeminiProperties(
-                "test-api-key", "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com", 15
-        );
-        GeminiAiScreeningService service = new GeminiAiScreeningService(
-                restClientBuilder.build(), properties, objectMapper, commonGenerator
-        );
+    @DisplayName("screenCandidate - should return FAILED status when ChatModel throws exception")
+    void givenChatModelException_screenCandidate_shouldReturnFailedStatus() {
+        when(chatModel.call(any(Prompt.class))).thenThrow(new RuntimeException("Model timeout"));
 
-        VacancyDetails vacancy = new VacancyDetails(
-                VACANCY_ID, "Senior Java Engineer", "Core banking backend",
-                List.of("Java"), List.of(), "Senior"
-        );
-
-        String expectedUri = "https://generativelanguage.googleapis.com"
-                + "/v1beta/models/gemini-3.5-flash-lite:generateContent";
-
-        mockServer.expect(requestTo(expectedUri))
-                .andExpect(method(HttpMethod.POST))
-                .andExpect(header("x-goog-api-key", "test-api-key"))
-                .andRespond(withServerError());
-
-        AiScreeningResult result = service.screenCandidate(APP_ID, "Java engineer", vacancy);
+        AiScreeningResult result = service.screenCandidate(APP_ID, "Java engineer", sampleVacancy());
 
         assertThat(result.status()).isEqualTo(ScreeningStatus.FAILED);
-        assertThat(result.errorMessage()).contains("Gemini API call failed");
-        mockServer.verify();
+        assertThat(result.errorMessage()).contains("Model timeout");
     }
 
     @Test
-    @DisplayName("screenCandidate - should return FAILED status when response is malformed JSON")
+    @DisplayName("screenCandidate - should return FAILED status when ChatModel returns malformed JSON")
     void givenMalformedJson_screenCandidate_shouldReturnFailedStatus() {
-        GeminiProperties properties = new GeminiProperties(
-                "test-api-key", "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com", 15
-        );
-        GeminiAiScreeningService service = new GeminiAiScreeningService(
-                restClientBuilder.build(), properties, objectMapper, commonGenerator
-        );
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("not valid json {")))));
 
-        VacancyDetails vacancy = new VacancyDetails(
-                VACANCY_ID, "Senior Java Engineer", "Core banking backend",
-                List.of("Java"), List.of(), "Senior"
-        );
-
-        String geminiResponseBody = """
-                {
-                  "candidates": [
-                    {
-                      "content": {
-                        "parts": [
-                          {
-                            "text": "this is not a valid json at all {"
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
-                """;
-
-        String expectedUri = "https://generativelanguage.googleapis.com"
-                + "/v1beta/models/gemini-3.5-flash-lite:generateContent";
-
-        mockServer.expect(requestTo(expectedUri))
-                .andExpect(method(HttpMethod.POST))
-                .andExpect(header("x-goog-api-key", "test-api-key"))
-                .andRespond(withSuccess(geminiResponseBody, MediaType.APPLICATION_JSON));
-
-        AiScreeningResult result = service.screenCandidate(APP_ID, "Java engineer", vacancy);
+        AiScreeningResult result = service.screenCandidate(APP_ID, "Java engineer", sampleVacancy());
 
         assertThat(result.status()).isEqualTo(ScreeningStatus.FAILED);
-        assertThat(result.errorMessage()).contains("Gemini API call failed");
-        mockServer.verify();
+        assertThat(result.errorMessage()).contains("AI screening call failed");
     }
 
     @Test
     @DisplayName("screenCandidate - should return FAILED status when payload fails business validation")
     void givenInvalidPayload_screenCandidate_shouldReturnFailedStatus() {
-        GeminiProperties properties = new GeminiProperties(
-                "test-api-key", "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com", 15
-        );
-        GeminiAiScreeningService service = new GeminiAiScreeningService(
-                restClientBuilder.build(), properties, objectMapper, commonGenerator
-        );
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("{}")))));
 
-        VacancyDetails vacancy = new VacancyDetails(
-                VACANCY_ID, "Senior Java Engineer", "Core banking backend",
-                List.of("Java"), List.of(), "Senior"
-        );
-
-        String emptyPayloadJson = "{}";
-        String geminiResponseBody = """
-                {
-                  "candidates": [
-                    {
-                      "content": {
-                        "parts": [
-                          {
-                            "text": %s
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
-                """.formatted(objectMapper.writeValueAsString(emptyPayloadJson));
-
-        String expectedUri = "https://generativelanguage.googleapis.com"
-                + "/v1beta/models/gemini-3.5-flash-lite:generateContent";
-
-        mockServer.expect(requestTo(expectedUri))
-                .andExpect(method(HttpMethod.POST))
-                .andExpect(header("x-goog-api-key", "test-api-key"))
-                .andRespond(withSuccess(geminiResponseBody, MediaType.APPLICATION_JSON));
-
-        AiScreeningResult result = service.screenCandidate(APP_ID, "Java engineer", vacancy);
+        AiScreeningResult result = service.screenCandidate(APP_ID, "Java engineer", sampleVacancy());
 
         assertThat(result.status()).isEqualTo(ScreeningStatus.FAILED);
         assertThat(result.errorMessage()).contains("Matching score must be between 0 and 100");
-        mockServer.verify();
+    }
+
+    @Test
+    @DisplayName("screenCandidate - should return FAILED status when ChatModel returns empty response")
+    void givenNullResponse_screenCandidate_shouldReturnFailedStatus() {
+        when(chatModel.call(any(Prompt.class))).thenReturn(null);
+
+        AiScreeningResult result = service.screenCandidate(APP_ID, "Java engineer", sampleVacancy());
+
+        assertThat(result.status()).isEqualTo(ScreeningStatus.FAILED);
+        assertThat(result.errorMessage()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("screenCandidate - should format null skill lists as [] in prompt")
+    void givenNullVacancySkills_screenCandidate_shouldFormatEmptyListsInPrompt() {
+        String payloadJson = """
+                {
+                  "matchingScore": 75,
+                  "passed": true,
+                  "summary": "Solid fit",
+                  "strengths": ["Java"],
+                  "weaknesses": [],
+                  "suggestedQuestions": ["Q1"]
+                }
+                """;
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(payloadJson)))));
+        VacancyDetails vacancyWithNullSkills = new VacancyDetails(
+                VACANCY_ID, "Java Dev", "Backend", null, null, "Middle"
+        );
+
+        AiScreeningResult result = service.screenCandidate(APP_ID, "Java resume", vacancyWithNullSkills);
+
+        assertThat(result.status()).isEqualTo(ScreeningStatus.COMPLETED);
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertThat(promptCaptor.getValue().getContents())
+                .contains("Required Skills: []")
+                .contains("Preferred Skills: []");
+    }
+
+    private VacancyDetails sampleVacancy() {
+        return new VacancyDetails(
+                VACANCY_ID,
+                "Senior Java Engineer",
+                "Core banking backend",
+                List.of("Java", "Spring Boot"),
+                List.of("Docker"),
+                "Senior"
+        );
     }
 }
-

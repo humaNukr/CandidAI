@@ -19,6 +19,10 @@ spring:
     name: CandidAI
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  servlet:
+    multipart:
+      max-file-size: 12MB
+      max-request-size: 15MB
   jackson:
     deserialization:
       FAIL_ON_UNKNOWN_PROPERTIES: true
@@ -44,6 +48,14 @@ spring:
   threads:
     virtual:
       enabled: true
+  ai:
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          options:
+            model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+            temperature: 0.2
   task:
     scheduling:
       thread-name-prefix: candidai-scheduler-
@@ -87,13 +99,10 @@ candidai:
     jwt:
       secret: ${JWT_SECRET:candidai-super-secret-jwt-key-for-hmac-sha-256-which-is-at-least-256-bits-long!}
       expiration-minutes: 60
-  gemini:
-    api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
-    base-url: https://generativelanguage.googleapis.com
-    timeout-seconds: 15
   audit:
     retention-days: ${AUDIT_RETENTION_DAYS:90}
+  ai:
+    request-timeout-ms: ${GEMINI_TIMEOUT_MS:15000}
   scheduler:
     funnel-metrics:
       fixed-delay-seconds: ${FUNNEL_METRICS_FIXED_DELAY_SECONDS:900}

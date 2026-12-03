@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import ua.edu.ukma.candidai.assessment.controller.AssessmentController;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
 import ua.edu.ukma.candidai.assessment.service.AssessmentService;
+import ua.edu.ukma.candidai.assessment.service.DocumentVisionAnalysisService;
 import ua.edu.ukma.candidai.company.controller.CompanyController;
 import ua.edu.ukma.candidai.company.service.CompanyService;
 import ua.edu.ukma.candidai.interview.controller.InterviewController;
@@ -85,6 +86,9 @@ class MethodSecurityTest {
 
     @MockitoBean
     private AssessmentService assessmentService;
+
+    @MockitoBean
+    private DocumentVisionAnalysisService documentVisionAnalysisService;
 
     @Test
     @DisplayName("deleteCompany - should return 403 Forbidden when called by candidate")
