@@ -77,6 +77,11 @@ spring:
         format_sql: true
   liquibase:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
 
 springdoc:
   api-docs:
@@ -110,6 +115,11 @@ candidai:
     storage-diagnostics:
       fixed-delay-seconds: ${STORAGE_DIAGNOSTICS_FIXED_DELAY_SECONDS:900}
       initial-delay-seconds: ${STORAGE_DIAGNOSTICS_INITIAL_DELAY_SECONDS:900}
+  batch:
+    export:
+      dir: ${BATCH_EXPORT_DIR:./build/batch-exports}
+      scheduled-enabled: ${BATCH_EXPORT_SCHEDULED_ENABLED:false}
+      cron: ${BATCH_EXPORT_CRON:0 0 2 * * ?}
 notification:
   mail:
     enabled: ${MAIL_ENABLED:false}

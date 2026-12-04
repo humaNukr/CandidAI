@@ -1,8 +1,12 @@
 package ua.edu.ukma.candidai.company.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ua.edu.ukma.candidai.common.config.CacheConfig;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
@@ -28,6 +32,7 @@ public class CompanyServiceImpl implements CompanyService {
     private final VacancyApi vacancyApi;
 
     @Override
+    @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true)
     public CompanyResponse createCompany(CreateCompanyRequest request) {
         if (companyRepository.existsByNameIgnoreCase(request.name())) {
             throw new DuplicateResourceException("Company with name '" + request.name() + "' already exists");
@@ -43,6 +48,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = CacheConfig.COMPANIES_BY_ID_CACHE, key = "#id")
     public CompanyResponse getCompanyById(UUID id) {
         Company company = companyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Company", id));
@@ -52,6 +58,10 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(
+            value = CacheConfig.COMPANIES_LIST_CACHE,
+            key = "#name == null ? 'ALL' : #name.trim().toLowerCase()"
+    )
     public List<CompanySummaryResponse> getCompanies(String name) {
         List<Company> companies;
         if (name != null && !name.isBlank()) {
@@ -66,6 +76,10 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, key = "#id"),
+            @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true)
+    })
     public CompanyResponse updateCompany(UUID id, UpdateCompanyRequest request) {
         Company company = companyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Company", id));
@@ -82,6 +96,10 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, key = "#id"),
+            @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true)
+    })
     public void deleteCompany(UUID id) {
         Company company = companyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Company", id));
