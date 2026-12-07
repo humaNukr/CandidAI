@@ -20,6 +20,10 @@ body {
     max-width: 560px;
 }
 
+.form-container-narrow {
+    max-width: 800px;
+}
+
 .badge-open {
     background-color: #10b981;
 }

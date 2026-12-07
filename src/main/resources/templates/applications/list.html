@@ -79,7 +79,7 @@
                         </td>
                         <td class="text-center">
                             <span class="badge"
-                                  th:classappend="${app.status.name() == 'APPLIED'} ? 'bg-info text-dark' : (${app.status.name() == 'OFFERED'} ? 'bg-success' : (${app.status.name() == 'REJECTED'} ? 'bg-danger' : 'bg-primary'))"
+                                  th:classappend="${app.status.name() == 'APPLIED'} ? 'bg-info text-dark' : (${app.status.name() == 'OFFER'} ? 'bg-success' : (${app.status.name() == 'REJECTED'} ? 'bg-danger' : 'bg-primary'))"
                                   th:text="${app.status}">
                                 APPLIED
                             </span>

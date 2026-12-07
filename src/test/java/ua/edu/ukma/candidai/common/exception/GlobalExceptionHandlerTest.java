@@ -3,12 +3,16 @@ package ua.edu.ukma.candidai.common.exception;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mock.http.MockHttpInputMessage;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -16,6 +20,7 @@ import java.net.URI;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GlobalExceptionHandlerTest {
 
@@ -149,6 +154,60 @@ class GlobalExceptionHandlerTest {
         @SuppressWarnings("unchecked")
         Map<String, String> errors = (Map<String, String>) problem.getProperties().get("errors");
         assertThat(errors).containsEntry("file", "Розмір файлу перевищує ліміт у 10 МБ");
+    }
+
+    @Test
+    @DisplayName("handleDataIntegrityViolation should return 409 Conflict ProblemDetail")
+    void givenDataIntegrityViolation_handleDataIntegrityViolation_shouldReturn409ProblemDetail() {
+        DataIntegrityViolationException ex = new DataIntegrityViolationException("unique_email_violation");
+
+        ProblemDetail problem = handler.handleDataIntegrityViolation(ex);
+
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
+        assertThat(problem.getTitle()).isEqualTo("Data Integrity Conflict");
+        assertThat(problem.getType()).isEqualTo(URI.create("https://candidai.ukma.edu.ua/errors/conflict"));
+    }
+
+    @Test
+    @DisplayName("handleInvalidDataAccess should return 400 Bad Request ProblemDetail")
+    void givenInvalidDataAccessApiUsage_handleInvalidDataAccess_shouldReturn400ProblemDetail() {
+        InvalidDataAccessApiUsageException ex = new InvalidDataAccessApiUsageException("Invalid sort property");
+
+        ProblemDetail problem = handler.handleInvalidDataAccess(ex);
+
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(problem.getTitle()).isEqualTo("Bad Request");
+        assertThat(problem.getDetail()).isEqualTo("Invalid sort property");
+    }
+
+    @Test
+    @DisplayName("handleUnexpected should return 500 ProblemDetail for generic exceptions")
+    void givenGenericException_handleUnexpected_shouldReturn500ProblemDetail() throws Exception {
+        Exception ex = new IllegalStateException("Unexpected failure");
+
+        ProblemDetail problem = handler.handleUnexpected(ex);
+
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
+        assertThat(problem.getTitle()).isEqualTo("Internal Server Error");
+        assertThat(problem.getDetail()).isEqualTo("An unexpected internal error occurred");
+    }
+
+    @Test
+    @DisplayName("handleUnexpected should rethrow Spring Security AccessDeniedException")
+    void givenAccessDeniedException_handleUnexpected_shouldRethrow() {
+        AccessDeniedException ex = new AccessDeniedException("Forbidden");
+
+        assertThatThrownBy(() -> handler.handleUnexpected(ex))
+                .isSameAs(ex);
+    }
+
+    @Test
+    @DisplayName("handleUnexpected should rethrow Spring MVC ErrorResponse exceptions")
+    void givenErrorResponseException_handleUnexpected_shouldRethrow() {
+        HttpRequestMethodNotSupportedException ex = new HttpRequestMethodNotSupportedException("DELETE");
+
+        assertThatThrownBy(() -> handler.handleUnexpected(ex))
+                .isSameAs(ex);
     }
 
     @SuppressWarnings("unused")
