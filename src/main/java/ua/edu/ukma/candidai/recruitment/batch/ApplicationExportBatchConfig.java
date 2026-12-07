@@ -28,6 +28,7 @@ import ua.edu.ukma.candidai.vacancy.VacancyApi;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -99,11 +100,14 @@ public class ApplicationExportBatchConfig {
     public RepositoryItemReader<Application> applicationExportReader(
             ApplicationRepository applicationRepository,
             @Value("#{jobParameters['status']}") String statusParam) {
+        Map<String, Sort.Direction> sorts = new LinkedHashMap<>();
+        sorts.put("appliedAt", Sort.Direction.ASC);
+        sorts.put("id", Sort.Direction.ASC);
         RepositoryItemReaderBuilder<Application> builder = new RepositoryItemReaderBuilder<Application>()
                 .name("applicationExportReader")
                 .repository(applicationRepository)
                 .pageSize(PAGE_SIZE)
-                .sorts(Map.of("appliedAt", Sort.Direction.ASC));
+                .sorts(sorts);
 
         if (statusParam != null && !statusParam.isBlank()) {
             ApplicationStatus status = ApplicationStatus.valueOf(statusParam.trim().toUpperCase());

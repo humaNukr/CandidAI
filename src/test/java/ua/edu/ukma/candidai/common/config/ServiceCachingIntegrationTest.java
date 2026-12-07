@@ -87,4 +87,23 @@ class ServiceCachingIntegrationTest {
         assertThat(byIdCache.get(created.id())).isNull();
         assertThat(listCache.get("ALL")).isNull();
     }
+
+    @Test
+    void vacancyMutations_shouldEvictCompanyByIdCache() {
+        VacancyResponse created = vacancyService.createVacancy(aValidCreateVacancyRequest());
+        var companyId = created.companyId();
+        Cache companyByIdCache = Objects.requireNonNull(cacheManager.getCache(CacheConfig.COMPANIES_BY_ID_CACHE));
+
+        companyService.getCompanyById(companyId);
+        assertThat(companyByIdCache.get(companyId)).isNotNull();
+
+        vacancyService.updateVacancyStatus(created.id(), new UpdateVacancyStatusRequest(VacancyStatus.PAUSED));
+        assertThat(companyByIdCache.get(companyId)).isNull();
+
+        companyService.getCompanyById(companyId);
+        assertThat(companyByIdCache.get(companyId)).isNotNull();
+
+        vacancyService.deleteVacancy(created.id());
+        assertThat(companyByIdCache.get(companyId)).isNull();
+    }
 }

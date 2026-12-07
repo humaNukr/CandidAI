@@ -138,4 +138,14 @@ class ApplicationExportBatchJobTest {
         mockMvc.perform(post("/api/v1/batch/jobs/application-export"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(username = "admin@candidai.test", roles = "ADMIN")
+    void getExecution_shouldReturnBadRequestForNonPositiveIdAndNotFoundForMissingId() throws Exception {
+        mockMvc.perform(get("/api/v1/batch/jobs/executions/0"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/v1/batch/jobs/executions/999999"))
+                .andExpect(status().isNotFound());
+    }
 }

@@ -1,0 +1,58 @@
+package ua.edu.ukma.candidai.recruitment.batch;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.stereotype.Service;
+import ua.edu.ukma.candidai.common.audit.annotation.AuditAction;
+import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
+import ua.edu.ukma.candidai.common.util.CommonGenerator;
+import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
+
+@Service
+@RequiredArgsConstructor
+public class BatchJobService {
+
+    private static final String MANUAL_EXPORT_PREFIX = "applications-export-";
+    private static final String SCHEDULED_EXPORT_PREFIX = "scheduled-applications-export-";
+
+    private final JobOperator jobOperator;
+    private final JobRepository jobRepository;
+    private final Job applicationExportJob;
+    private final CommonGenerator commonGenerator;
+
+    @AuditAction(action = "LAUNCH_BATCH_EXPORT", description = "Launch application report export batch job")
+    public BatchJobExecutionResponse launchApplicationExport(ApplicationStatus status) throws Exception {
+        return startExportJob(status, MANUAL_EXPORT_PREFIX);
+    }
+
+    public BatchJobExecutionResponse launchScheduledApplicationExport() throws Exception {
+        return startExportJob(null, SCHEDULED_EXPORT_PREFIX);
+    }
+
+    public BatchJobExecutionResponse getExecution(Long executionId) {
+        JobExecution execution = jobRepository.getJobExecution(executionId);
+        if (execution == null) {
+            throw new ResourceNotFoundException("Batch job execution not found: " + executionId);
+        }
+        return BatchJobExecutionResponse.from(execution);
+    }
+
+    private BatchJobExecutionResponse startExportJob(ApplicationStatus status, String filePrefix) throws Exception {
+        long requestedAt = commonGenerator.now().toEpochMilli();
+        String outputFile = filePrefix + requestedAt + ".csv";
+        JobParametersBuilder paramsBuilder = new JobParametersBuilder()
+                .addLong("requestedAt", requestedAt)
+                .addString("outputFile", outputFile);
+        if (status != null) {
+            paramsBuilder.addString("status", status.name());
+        }
+        JobParameters jobParameters = paramsBuilder.toJobParameters();
+        JobExecution execution = jobOperator.start(applicationExportJob, jobParameters);
+        return BatchJobExecutionResponse.from(execution);
+    }
+}

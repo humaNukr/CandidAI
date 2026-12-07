@@ -1,6 +1,6 @@
 -- liquibase formatted sql
 
--- changeset denis:V20261204_100000_create_spring_batch_tables
+-- changeset denys:V20261204_100000_create_spring_batch_tables
 CREATE TABLE IF NOT EXISTS BATCH_JOB_INSTANCE (
     JOB_INSTANCE_ID BIGINT NOT NULL PRIMARY KEY,
     VERSION BIGINT,
