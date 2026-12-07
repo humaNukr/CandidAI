@@ -12,6 +12,7 @@ import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -195,6 +196,15 @@ class GlobalExceptionHandlerTest {
     @DisplayName("handleUnexpected should rethrow Spring Security AccessDeniedException")
     void givenAccessDeniedException_handleUnexpected_shouldRethrow() {
         AccessDeniedException ex = new AccessDeniedException("Forbidden");
+
+        assertThatThrownBy(() -> handler.handleUnexpected(ex))
+                .isSameAs(ex);
+    }
+
+    @Test
+    @DisplayName("handleUnexpected should rethrow Spring MVC ErrorResponse exceptions")
+    void givenErrorResponseException_handleUnexpected_shouldRethrow() {
+        HttpRequestMethodNotSupportedException ex = new HttpRequestMethodNotSupportedException("DELETE");
 
         assertThatThrownBy(() -> handler.handleUnexpected(ex))
                 .isSameAs(ex);

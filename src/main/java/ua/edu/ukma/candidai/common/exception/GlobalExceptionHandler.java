@@ -16,6 +16,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterValidationResult;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
@@ -185,7 +186,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) throws Exception {
-        if (ex instanceof AuthenticationException || ex instanceof AccessDeniedException) {
+        if (ex instanceof AuthenticationException
+                || ex instanceof AccessDeniedException
+                || ex instanceof ErrorResponse) {
             throw ex;
         }
         log.error("Unhandled exception in REST controller", ex);
