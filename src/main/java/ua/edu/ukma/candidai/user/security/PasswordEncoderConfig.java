@@ -1,7 +1,5 @@
 package ua.edu.ukma.candidai.user.security;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
@@ -11,7 +9,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.HashMap;
 import java.util.Map;
 
-@Slf4j
 @Configuration(proxyBeanMethods = false)
 public class PasswordEncoderConfig {
 
@@ -38,14 +35,5 @@ public class PasswordEncoderConfig {
         delegatingPasswordEncoder.setDefaultPasswordEncoderForMatches(argon2PasswordEncoder);
 
         return delegatingPasswordEncoder;
-    }
-
-    @Bean
-    public CommandLineRunner logSamplePasswordHash(PasswordEncoder passwordEncoder) {
-        return args -> {
-            String samplePassword = "SecretPassword123!";
-            String sampleHash = passwordEncoder.encode(samplePassword);
-            log.info("Argon2id PasswordEncoder initialized (sample hash: {})", sampleHash);
-        };
     }
 }

@@ -1,6 +1,7 @@
 package ua.edu.ukma.candidai.user.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.edu.ukma.candidai.common.audit.annotation.AuditAction;
@@ -24,6 +25,7 @@ class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final CommonGenerator commonGenerator;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
@@ -37,7 +39,7 @@ class UserServiceImpl implements UserService {
                 .id(commonGenerator.uuid())
                 .fullName(request.fullName())
                 .email(request.email())
-                .passwordHash(request.password())
+                .passwordHash(passwordEncoder.encode(request.password()))
                 .role(request.role())
                 .telegramChatId(request.telegramChatId())
                 .createdAt(commonGenerator.now())
@@ -48,6 +50,7 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public UserResponse getUserById(UUID id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
@@ -56,6 +59,7 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers(UserRole role) {
         List<User> users = role != null
                 ? userRepository.findByRole(role)
@@ -67,6 +71,7 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public UserResponse updateUser(UUID id, UpdateUserRequest request) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
@@ -78,6 +83,7 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public void deleteUser(UUID id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
