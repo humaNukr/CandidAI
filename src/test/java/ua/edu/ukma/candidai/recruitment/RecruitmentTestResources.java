@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.recruitment;
 
+import ua.edu.ukma.candidai.recruitment.batch.BatchJobExecutionResponse;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.model.InterviewDecision;
 import ua.edu.ukma.candidai.recruitment.dto.request.ApplyForVacancyRequest;
@@ -425,6 +426,21 @@ public final class RecruitmentTestResources {
                 decision == InterviewDecision.HIRE
                         ? "Engineering evaluation completed"
                         : "Candidate evaluation failed"
+        );
+    }
+
+    public static BatchJobExecutionResponse aBatchJobExecutionResponse(Long executionId) {
+        return new BatchJobExecutionResponse(
+                executionId,
+                "applicationExportJob",
+                "COMPLETED",
+                "COMPLETED",
+                3L,
+                3L,
+                0L,
+                "applications-export.csv",
+                null,
+                null
         );
     }
 

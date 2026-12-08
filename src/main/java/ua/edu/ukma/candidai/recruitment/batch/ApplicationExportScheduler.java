@@ -17,7 +17,7 @@ public class ApplicationExportScheduler {
 
     @Scheduled(cron = "${candidai.batch.export.cron:0 0 2 * * ?}", zone = "Europe/Kyiv")
     @SchedulerLock(name = "ApplicationExportBatchJob", lockAtLeastFor = "PT1M", lockAtMostFor = "PT10M")
-    public void runScheduledExport() throws Exception {
+    public void runScheduledExport() {
         BatchJobExecutionResponse execution = batchJobService.launchScheduledApplicationExport();
         log.info("[SCHEDULER] ApplicationExportBatchJob finished with status {}", execution.status());
     }
