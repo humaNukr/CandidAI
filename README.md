@@ -202,3 +202,15 @@
 * **Адміністратор**: `admin@candidai.com` / `AdminPass123!` (`ROLE_ADMIN`)
 
 Звіти з архітектурними схемами та результатами перевірок наведені у файлах [`docs/practice-7-report.md`](docs/practice-7-report.md), [`docs/practice-8-report.md`](docs/practice-8-report.md), [`docs/practice-9-report.md`](docs/practice-9-report.md) та [`docs/practice-10-report.md`](docs/practice-10-report.md).
+
+---
+
+## Spring Batch, Spring Cache та Web UI (`CA-0012`)
+
+* **Spring Batch (`recruitment.batch`)**: `applicationExportJob` експортує заявки в CSV з маскуванням email (`Tasklet`-підготовка директорії + chunk-обробка з `skip`/`retry`). Запуск через `POST /api/v1/batch/jobs/application-export` або адмін-сторінку `/admin/batch`.
+* **Spring Cache (`CacheConfig`)**: кешування `vacanciesById`, `companiesById` та `companiesList` через `@Cacheable` / `@CacheEvict` з автоматичною інвалідацією при мутаціях.
+* **Web UI (Thymeleaf)**:
+  * `/vacancies` — перегляд і створення вакансій
+  * `/companies` — перегляд, пошук і створення компаній
+  * `/assessments` — історія AI-аналізів, завантаження зображень для мультимодального аналізу та перезапуск скринінгу
+  * `/admin/batch` — запуск і моніторинг Spring Batch-джоб (`ADMIN`)

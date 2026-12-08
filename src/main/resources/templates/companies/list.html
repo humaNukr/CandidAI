@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Companies')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0">Companies</h1>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
+    <form th:action="@{/companies}" method="get" class="row g-2 mb-4">
+        <div class="col-md-6">
+            <input type="text" name="name" class="form-control" placeholder="Search company by name..."
+                   th:value="${searchName}">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-secondary w-100">Search</button>
+        </div>
+    </form>
+
+    <div class="card mb-4" sec:authorize="hasAnyRole('ADMIN', 'RECRUITER')">
+        <div class="card-header fw-semibold">Create Company</div>
+        <div class="card-body">
+            <form th:action="@{/companies}" th:object="${companyForm}" method="post" class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Name</label>
+                    <input type="text" th:field="*{name}" class="form-control" required>
+                    <div class="text-danger small" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Contact Email</label>
+                    <input type="email" th:field="*{contactEmail}" class="form-control">
+                    <div class="text-danger small" th:if="${#fields.hasErrors('contactEmail')}" th:errors="*{contactEmail}"></div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Logo URL</label>
+                    <input type="text" th:field="*{logoUrl}" class="form-control">
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Description</label>
+                    <textarea th:field="*{description}" class="form-control" rows="2"></textarea>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">Create Company</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+            <tr>
+                <th>Name</th>
+                <th>Contact Email</th>
+                <th>Logo</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(companies)}">
+                <td colspan="3" class="text-center text-muted py-4">No companies found.</td>
+            </tr>
+            <tr th:each="company : ${companies}">
+                <td th:text="${company.name()}">Company</td>
+                <td th:text="${company.contactEmail()}">hr@example.com</td>
+                <td th:text="${company.logoUrl()}">https://...</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>
