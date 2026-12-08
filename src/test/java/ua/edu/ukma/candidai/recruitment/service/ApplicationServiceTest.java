@@ -149,7 +149,7 @@ class ApplicationServiceTest {
     @DisplayName("updateStatus with valid transition should update status, publish event, and return response")
     void givenValidTransition_updateStatus_shouldUpdateAndReturnResponse() {
         Application existing = anApplication(ApplicationStatus.APPLIED);
-        UpdateApplicationStatusRequest request = new UpdateApplicationStatusRequest(
+        UpdateApplicationStatusRequest request = anUpdateStatusRequest(
                 ApplicationStatus.SCREENING,
                 "Passed screening"
         );
@@ -264,7 +264,7 @@ class ApplicationServiceTest {
     @DisplayName("updateStatus with invalid transition should throw InvalidStateTransitionException")
     void givenInvalidTransition_updateStatus_shouldThrowInvalidStateTransitionException() {
         Application existing = anApplication(ApplicationStatus.APPLIED);
-        UpdateApplicationStatusRequest request = new UpdateApplicationStatusRequest(
+        UpdateApplicationStatusRequest request = anUpdateStatusRequest(
                 ApplicationStatus.OFFER,
                 "Jump to offer"
         );
@@ -280,7 +280,7 @@ class ApplicationServiceTest {
     @DisplayName("updateStatus to OFFER with REJECT evaluation should throw InvalidStateTransitionException")
     void givenRejectEvaluation_updateStatus_shouldThrowInvalidStateTransitionException() {
         Application existing = anApplication(ApplicationStatus.INTERVIEW);
-        UpdateApplicationStatusRequest request = new UpdateApplicationStatusRequest(
+        UpdateApplicationStatusRequest request = anUpdateStatusRequest(
                 ApplicationStatus.OFFER,
                 "Candidate did not pass but trying to offer"
         );
@@ -298,7 +298,7 @@ class ApplicationServiceTest {
     @DisplayName("updateStatus to OFFER with HIRE evaluation should update status, publish event, and return response")
     void givenHireEvaluation_updateStatus_shouldUpdateStatusToOfferAndReturnResponse() {
         Application existing = anApplication(ApplicationStatus.INTERVIEW);
-        UpdateApplicationStatusRequest request = new UpdateApplicationStatusRequest(
+        UpdateApplicationStatusRequest request = anUpdateStatusRequest(
                 ApplicationStatus.OFFER,
                 "Strong candidate"
         );
@@ -344,7 +344,7 @@ class ApplicationServiceTest {
     @Test
     @DisplayName("updateStatus with non-existent id should throw ResourceNotFoundException")
     void givenNonExistentId_updateStatus_shouldThrowResourceNotFoundException() {
-        UpdateApplicationStatusRequest request = new UpdateApplicationStatusRequest(
+        UpdateApplicationStatusRequest request = anUpdateStatusRequest(
                 ApplicationStatus.SCREENING,
                 "Comment"
         );

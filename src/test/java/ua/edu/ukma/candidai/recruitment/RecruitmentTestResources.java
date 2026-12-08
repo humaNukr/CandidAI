@@ -182,6 +182,14 @@ public final class RecruitmentTestResources {
     public static ApplicationResponse anApplicationResponse(
             ApplicationStatus status,
             Integer matchingScore,
+            String comment
+    ) {
+        return anApplicationResponse(status, matchingScore, comment, DEFAULT_NOW);
+    }
+
+    public static ApplicationResponse anApplicationResponse(
+            ApplicationStatus status,
+            Integer matchingScore,
             String comment,
             Instant updatedAt
     ) {
@@ -277,11 +285,49 @@ public final class RecruitmentTestResources {
         );
     }
 
-    public static UpdateApplicationStatusRequest validUpdateStatusRequest() {
-        return new UpdateApplicationStatusRequest(
-                ApplicationStatus.SCREENING,
-                "Passed screening"
+    public static ApplicationDetails anApplicationDetails() {
+        return anApplicationDetails(ApplicationStatus.SCREENING, 88, "Promising candidate");
+    }
+
+    public static ApplicationDetails anApplicationDetails(ApplicationStatus status, String comment) {
+        return anApplicationDetails(status, null, comment);
+    }
+
+    public static ApplicationDetails anApplicationDetails(
+            ApplicationStatus status,
+            Integer matchingScore,
+            String comment
+    ) {
+        return new ApplicationDetails(
+                DEFAULT_APPLICATION_ID,
+                DEFAULT_VACANCY_ID,
+                DEFAULT_CANDIDATE_NAME,
+                DEFAULT_EMAIL,
+                DEFAULT_PHONE,
+                DEFAULT_RESUME_URL,
+                status,
+                matchingScore,
+                comment
         );
+    }
+
+    public static UpdateApplicationStatusRequest validUpdateStatusRequest() {
+        return anUpdateStatusRequest(ApplicationStatus.SCREENING, "Passed screening");
+    }
+
+    public static UpdateApplicationStatusRequest anUpdateStatusRequest(
+            ApplicationStatus status,
+            String comment
+    ) {
+        return anUpdateStatusRequest(status, comment, null);
+    }
+
+    public static UpdateApplicationStatusRequest anUpdateStatusRequest(
+            ApplicationStatus status,
+            String comment,
+            Integer matchingScore
+    ) {
+        return new UpdateApplicationStatusRequest(status, comment, matchingScore);
     }
 
     public static SubmitInterviewFeedbackRequest validSubmitFeedbackRequest() {
@@ -435,6 +481,7 @@ public final class RecruitmentTestResources {
     public static class UpdateApplicationStatusRequestBuilder {
         private ApplicationStatus status = ApplicationStatus.INTERVIEW;
         private String comment = "Candidate passed screening successfully";
+        private Integer matchingScore;
 
         public UpdateApplicationStatusRequestBuilder status(ApplicationStatus status) {
             this.status = status;
@@ -446,8 +493,13 @@ public final class RecruitmentTestResources {
             return this;
         }
 
+        public UpdateApplicationStatusRequestBuilder matchingScore(Integer matchingScore) {
+            this.matchingScore = matchingScore;
+            return this;
+        }
+
         public UpdateApplicationStatusRequest build() {
-            return new UpdateApplicationStatusRequest(status, comment);
+            return new UpdateApplicationStatusRequest(status, comment, matchingScore);
         }
     }
 

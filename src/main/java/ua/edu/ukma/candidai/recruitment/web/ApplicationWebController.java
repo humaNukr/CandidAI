@@ -46,7 +46,7 @@ public class ApplicationWebController {
     @GetMapping("/apply")
     @PreAuthorize("hasRole('CANDIDATE')")
     public String showApplyForm(
-            @PathVariable("vacancyId") UUID vacancyId,
+            @PathVariable UUID vacancyId,
             Model model,
             Authentication authentication) {
 
@@ -88,7 +88,7 @@ public class ApplicationWebController {
     @PostMapping("/apply")
     @PreAuthorize("hasRole('CANDIDATE')")
     public String submitApplication(
-            @PathVariable("vacancyId") UUID vacancyId,
+            @PathVariable UUID vacancyId,
             @Valid @ModelAttribute("form") ApplyForm form,
             BindingResult bindingResult,
             Model model,
@@ -182,7 +182,7 @@ public class ApplicationWebController {
     @GetMapping("/applications")
     @PreAuthorize("hasAnyRole('TECH_LEAD', 'RECRUITER', 'ADMIN')")
     public String viewApplications(
-            @PathVariable("vacancyId") UUID vacancyId,
+            @PathVariable UUID vacancyId,
             Model model) {
 
         populateVacancyDetails(vacancyId, model);

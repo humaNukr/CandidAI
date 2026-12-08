@@ -117,6 +117,25 @@ public class InterviewServiceImpl implements InterviewService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<InterviewResponse> getAllInterviews() {
+        return interviewRepository.findAllByOrderByScheduledAtDesc().stream()
+                .map(InterviewResponse::from)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<InterviewResponse> getInterviewsForCandidate(UUID candidateId) {
+        List<UUID> applicationIds = recruitmentApi.getApplicationsByCandidateId(candidateId).stream()
+                .map(ApplicationDetails::id)
+                .toList();
+        return interviewRepository.findByApplicationIdInOrderByScheduledAtDesc(applicationIds).stream()
+                .map(InterviewResponse::from)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<InterviewResponse> getInterviewsByApplicationId(UUID applicationId) {
         return interviewRepository.findByApplicationId(applicationId).stream()
                 .map(InterviewResponse::from)

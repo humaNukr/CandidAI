@@ -87,7 +87,7 @@ public class VacancyWebController {
     }
 
     @GetMapping("/{id}")
-    public String showVacancy(@PathVariable("id") String id) {
+    public String showVacancy(@PathVariable String id) {
         UUID uuid;
         try {
             uuid = UUID.fromString(id);

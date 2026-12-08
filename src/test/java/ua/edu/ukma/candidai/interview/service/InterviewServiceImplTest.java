@@ -35,13 +35,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class InterviewServiceImplTest {
@@ -64,6 +60,8 @@ class InterviewServiceImplTest {
     private UUID applicationId;
     private UUID interviewId;
     private UUID interviewerId;
+    private UUID candidateId;
+    private UUID vacancyId;
     private Instant scheduledTime;
 
     @BeforeEach
@@ -71,6 +69,8 @@ class InterviewServiceImplTest {
         applicationId = UUID.randomUUID();
         interviewId = UUID.randomUUID();
         interviewerId = UUID.randomUUID();
+        candidateId = UUID.randomUUID();
+        vacancyId = UUID.randomUUID();
         scheduledTime = Instant.now().plus(2, ChronoUnit.DAYS);
     }
 
@@ -87,9 +87,8 @@ class InterviewServiceImplTest {
                 "https://meet.google.com/xyz",
                 "Coding challenge"
         );
-
         ApplicationDetails appDetails = new ApplicationDetails(
-                applicationId, UUID.randomUUID(), "Alice Candidate",
+                applicationId, vacancyId, "Alice Candidate",
                 "alice@example.com", "+380501112233", "resume.pdf",
                 ApplicationStatus.SCREENING, "Good match"
         );
@@ -104,7 +103,6 @@ class InterviewServiceImplTest {
         assertThat(response.type()).isEqualTo(InterviewType.TECHNICAL);
         assertThat(response.status()).isEqualTo(InterviewStatus.SCHEDULED);
         assertThat(response.durationMinutes()).isEqualTo(45);
-
         verify(recruitmentApi).updateStatus(eq(applicationId), eq(ApplicationStatus.INTERVIEW), any());
         verify(interviewRepository).save(any(Interview.class));
 
@@ -122,7 +120,7 @@ class InterviewServiceImplTest {
                 scheduledTime, 30, null, null
         );
         ApplicationDetails appDetails = new ApplicationDetails(
-                applicationId, UUID.randomUUID(), "Alice Candidate",
+                applicationId, vacancyId, "Alice Candidate",
                 "alice@example.com", "+380501112233", "resume.pdf",
                 ApplicationStatus.APPLIED, "Good match"
         );
@@ -145,7 +143,7 @@ class InterviewServiceImplTest {
                 scheduledTime, 30, null, null
         );
         ApplicationDetails appDetails = new ApplicationDetails(
-                applicationId, UUID.randomUUID(), "Alice Candidate",
+                applicationId, vacancyId, "Alice Candidate",
                 "alice@example.com", "+380501112233", "resume.pdf",
                 ApplicationStatus.REJECTED, "Rejected"
         );
@@ -168,7 +166,7 @@ class InterviewServiceImplTest {
                 scheduledTime, 60, null, null
         );
         ApplicationDetails appDetails = new ApplicationDetails(
-                applicationId, UUID.randomUUID(), "Alice Candidate",
+                applicationId, vacancyId, "Alice Candidate",
                 "alice@example.com", "+380501112233", "resume.pdf",
                 ApplicationStatus.INTERVIEW, "In interview"
         );
@@ -206,6 +204,7 @@ class InterviewServiceImplTest {
     @DisplayName("getInterviewById should return response when interview exists")
     void givenExistingId_getInterviewById_shouldReturnResponse() {
         Interview interview = createTestInterview(InterviewStatus.SCHEDULED);
+
         when(interviewRepository.findById(interviewId)).thenReturn(Optional.of(interview));
 
         InterviewResponse response = interviewService.getInterviewById(interviewId);
@@ -228,36 +227,39 @@ class InterviewServiceImplTest {
     @DisplayName("getInterviewsByApplicationId should return mapped list")
     void givenApplicationId_getInterviewsByApplicationId_shouldReturnList() {
         Interview interview = createTestInterview(InterviewStatus.SCHEDULED);
+
         when(interviewRepository.findByApplicationId(applicationId)).thenReturn(List.of(interview));
 
         List<InterviewResponse> responses = interviewService.getInterviewsByApplicationId(applicationId);
 
         assertThat(responses).hasSize(1);
-        assertThat(responses.get(0).applicationId()).isEqualTo(applicationId);
+        assertThat(responses.getFirst().applicationId()).isEqualTo(applicationId);
     }
 
     @Test
     @DisplayName("getInterviewsByInterviewerId should return mapped list")
     void givenInterviewerId_getInterviewsByInterviewerId_shouldReturnList() {
         Interview interview = createTestInterview(InterviewStatus.SCHEDULED);
+
         when(interviewRepository.findByInterviewerId(interviewerId)).thenReturn(List.of(interview));
 
         List<InterviewResponse> responses = interviewService.getInterviewsByInterviewerId(interviewerId);
 
         assertThat(responses).hasSize(1);
-        assertThat(responses.get(0).interviewerId()).isEqualTo(interviewerId);
+        assertThat(responses.getFirst().interviewerId()).isEqualTo(interviewerId);
     }
 
     @Test
     @DisplayName("getInterviewsByStatus should return mapped list")
     void givenStatus_getInterviewsByStatus_shouldReturnList() {
         Interview interview = createTestInterview(InterviewStatus.SCHEDULED);
+
         when(interviewRepository.findByStatus(InterviewStatus.SCHEDULED)).thenReturn(List.of(interview));
 
         List<InterviewResponse> responses = interviewService.getInterviewsByStatus(InterviewStatus.SCHEDULED);
 
         assertThat(responses).hasSize(1);
-        assertThat(responses.get(0).status()).isEqualTo(InterviewStatus.SCHEDULED);
+        assertThat(responses.getFirst().status()).isEqualTo(InterviewStatus.SCHEDULED);
     }
 
     @Test
@@ -322,6 +324,48 @@ class InterviewServiceImplTest {
                 = ArgumentCaptor.forClass(InterviewCompletedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
         assertThat(eventCaptor.getValue().interviewId()).isEqualTo(interviewId);
+    }
+
+    @Test
+    @DisplayName("getAllInterviews should return all interviews ordered by scheduledAt descending")
+    void givenInterviewsExist_getAllInterviews_shouldReturnOrderedList() {
+        Interview interview = createTestInterview(InterviewStatus.SCHEDULED);
+
+        when(interviewRepository.findAllByOrderByScheduledAtDesc()).thenReturn(List.of(interview));
+
+        List<InterviewResponse> responses = interviewService.getAllInterviews();
+
+        assertThat(responses).hasSize(1);
+        assertThat(responses.getFirst().id()).isEqualTo(interviewId);
+    }
+
+    @Test
+    @DisplayName("getInterviewsForCandidate should fetch candidate applications and return matching interviews")
+    void givenCandidateWithApplications_getInterviewsForCandidate_shouldReturnMatchingInterviews() {
+        ApplicationDetails details = new ApplicationDetails(
+                applicationId, vacancyId, "Jane Doe", "jane@example.com", null,
+                null, ApplicationStatus.INTERVIEW, 90, null
+        );
+        Interview interview = createTestInterview(InterviewStatus.SCHEDULED);
+
+        when(recruitmentApi.getApplicationsByCandidateId(candidateId)).thenReturn(List.of(details));
+        when(interviewRepository.findByApplicationIdInOrderByScheduledAtDesc(List.of(applicationId)))
+                .thenReturn(List.of(interview));
+
+        List<InterviewResponse> responses = interviewService.getInterviewsForCandidate(candidateId);
+
+        assertThat(responses).hasSize(1);
+        assertThat(responses.getFirst().applicationId()).isEqualTo(applicationId);
+    }
+
+    @Test
+    @DisplayName("getInterviewsForCandidate should return empty list when candidate has no applications")
+    void givenCandidateWithoutApplications_getInterviewsForCandidate_shouldReturnEmptyList() {
+        when(recruitmentApi.getApplicationsByCandidateId(candidateId)).thenReturn(List.of());
+
+        List<InterviewResponse> responses = interviewService.getInterviewsForCandidate(candidateId);
+
+        assertThat(responses).isEmpty();
     }
 
     private Interview createTestInterview(InterviewStatus status) {

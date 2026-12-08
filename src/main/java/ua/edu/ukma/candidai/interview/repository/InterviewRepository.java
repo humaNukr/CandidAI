@@ -16,6 +16,10 @@ public interface InterviewRepository extends JpaRepository<Interview, UUID> {
 
     List<Interview> findByApplicationId(UUID applicationId);
 
+    List<Interview> findByApplicationIdInOrderByScheduledAtDesc(Collection<UUID> applicationIds);
+
+    List<Interview> findAllByOrderByScheduledAtDesc();
+
     List<Interview> findByInterviewerId(UUID interviewerId);
 
     List<Interview> findByStatus(InterviewStatus status);
