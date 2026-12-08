@@ -44,6 +44,7 @@
                         <th scope="col" class="text-center" th:text="#{application.th.aiScore}">AI Оцінка</th>
                         <th scope="col" class="text-center" th:text="#{application.th.status}">Статус</th>
                         <th scope="col" class="text-end" th:text="#{application.th.date}">Дата подання</th>
+                        <th scope="col" class="text-end" th:text="#{application.th.actions}">Дії</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -79,13 +80,28 @@
                         </td>
                         <td class="text-center">
                             <span class="badge"
-                                  th:classappend="${app.status.name() == 'APPLIED'} ? 'bg-info text-dark' : (${app.status.name() == 'OFFERED'} ? 'bg-success' : (${app.status.name() == 'REJECTED'} ? 'bg-danger' : 'bg-primary'))"
+                                  th:classappend="${app.status.name() == 'APPLIED'} ? 'bg-info text-dark' : (${app.status.name() == 'OFFER' or app.status.name() == 'HIRED'} ? 'bg-success' : (${app.status.name() == 'REJECTED'} ? 'bg-danger' : 'bg-primary'))"
                                   th:text="${app.status}">
                                 APPLIED
                             </span>
                         </td>
                         <td class="text-end text-muted small" th:text="${#temporals.format(app.appliedAt, 'dd.MM.yyyy HH:mm')}">
                             17.10.2026 14:00
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-2">
+                                <a th:href="@{/applications/{id}(id=${app.id})}"
+                                   class="btn btn-sm btn-outline-primary"
+                                   th:text="#{application.btn.details}">
+                                    Деталі / Оцінка
+                                </a>
+                                <a th:if="${app.status.name() == 'SCREENING' or app.status.name() == 'INTERVIEW'}"
+                                   th:href="@{/interviews/new(applicationId=${app.id})}"
+                                   class="btn btn-sm btn-outline-success"
+                                   th:text="#{application.btn.scheduleInterview}">
+                                    Призначити інтерв'ю
+                                </a>
+                            </div>
                         </td>
                     </tr>
                 </tbody>

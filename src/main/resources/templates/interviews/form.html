@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{interview.form.title})}">
+    <title>Призначити співбесіду - CandidAI</title>
+</head>
+<body class="bg-light">
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="container pb-5 form-container-narrow">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-primary text-white py-3">
+            <h4 class="mb-1" th:text="#{interview.form.heading}">Призначення співбесіди</h4>
+            <p th:if="${candidateApp != null}" class="mb-0 text-white-50"
+               th:text="#{interview.form.candidateContext(${candidateApp.candidateName}, ${candidateApp.status})}">
+                Заявка кандидата
+            </p>
+        </div>
+        <div class="card-body p-4">
+            <div th:if="${errorMessage}" class="alert alert-danger" role="alert">
+                <span th:text="${errorMessage}">Помилка</span>
+            </div>
+
+            <form th:action="@{/interviews}" th:object="${form}" method="post" novalidate>
+                <input type="hidden" th:field="*{applicationId}"/>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="interviewerName" class="form-label fw-semibold"
+                               th:text="#{interview.form.interviewerName}">Ім'я інтерв'юера</label>
+                        <input id="interviewerName" type="text" th:field="*{interviewerName}"
+                               class="form-control" th:errorclass="is-invalid">
+                        <div class="invalid-feedback"
+                             th:if="${#fields.hasErrors('interviewerName')}"
+                             th:errors="*{interviewerName}">Error</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="type" class="form-label fw-semibold"
+                               th:text="#{interview.form.type}">Формат співбесіди</label>
+                        <select id="type" th:field="*{type}" class="form-select" th:errorclass="is-invalid">
+                            <option th:each="t : ${types}" th:value="${t}" th:text="${t}">TECHNICAL</option>
+                        </select>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('type')}" th:errors="*{type}">Error</div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="scheduledAt" class="form-label fw-semibold"
+                               th:text="#{interview.form.scheduledAt}">Дата та час початку</label>
+                        <input id="scheduledAt" type="datetime-local" th:field="*{scheduledAt}"
+                               class="form-control" th:errorclass="is-invalid">
+                        <div class="invalid-feedback"
+                             th:if="${#fields.hasErrors('scheduledAt')}"
+                             th:errors="*{scheduledAt}">Error</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="durationMinutes" class="form-label fw-semibold"
+                               th:text="#{interview.form.durationMinutes}">Тривалість (хвилин)</label>
+                        <input id="durationMinutes" type="number" min="1" th:field="*{durationMinutes}"
+                               class="form-control" th:errorclass="is-invalid">
+                        <div class="invalid-feedback"
+                             th:if="${#fields.hasErrors('durationMinutes')}"
+                             th:errors="*{durationMinutes}">Error</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="meetingLink" class="form-label fw-semibold"
+                           th:text="#{interview.form.meetingLink}">Посилання на онлайн-зустріч</label>
+                    <input id="meetingLink" type="url" th:field="*{meetingLink}"
+                           class="form-control" th:errorclass="is-invalid">
+                    <div class="invalid-feedback"
+                         th:if="${#fields.hasErrors('meetingLink')}"
+                         th:errors="*{meetingLink}">Error</div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="notes" class="form-label fw-semibold"
+                           th:text="#{interview.form.notes}">Нотатки для підготовки</label>
+                    <textarea id="notes" rows="3" th:field="*{notes}" class="form-control"></textarea>
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <a th:href="@{/interviews}" class="btn btn-outline-secondary"
+                       th:text="#{interview.btn.backToList}">До списку співбесід</a>
+                    <button type="submit" class="btn btn-primary" th:text="#{interview.form.submit}">
+                        Призначити співбесіду
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

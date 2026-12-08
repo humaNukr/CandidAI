@@ -14,8 +14,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import ua.edu.ukma.candidai.assessment.dto.AiAnalysisHistoryItem;
+import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisPayload;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
+import ua.edu.ukma.candidai.assessment.dto.ScreeningStatus;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 
@@ -230,6 +232,22 @@ public final class AssessmentTestResources {
                 .processingTimeMs(SAMPLE_PROCESSING_TIME_MS)
                 .createdAt(FIXED_TIME)
                 .build();
+    }
+
+    public static AiScreeningResult aCompletedScreeningResult() {
+        return new AiScreeningResult(
+                SAMPLE_APP_ID,
+                SAMPLE_VACANCY_ID,
+                ScreeningStatus.COMPLETED,
+                SAMPLE_VISION_SCORE,
+                true,
+                "Strong Java and Spring Boot match",
+                List.of("Java 25", "Spring Boot"),
+                List.of(),
+                List.of("Describe Spring Modulith boundaries"),
+                null,
+                FIXED_TIME
+        );
     }
 
     public static ProblemDetail expectedBadRequestProblemDetail(String detail, String instancePath) {

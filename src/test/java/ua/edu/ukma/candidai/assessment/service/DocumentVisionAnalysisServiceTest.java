@@ -2,6 +2,7 @@ package ua.edu.ukma.candidai.assessment.service;
 
 import jakarta.validation.Validation;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -22,6 +23,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.util.MimeTypeUtils;
+import org.springframework.web.multipart.MultipartFile;
 import ua.edu.ukma.candidai.assessment.config.AssessmentConfig;
 import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
@@ -277,7 +279,7 @@ class DocumentVisionAnalysisServiceTest {
 
     @Test
     @DisplayName("analyzeDocument (MultipartFile) - should normalize JPEG alias and generic octet-stream MIME")
-    void givenMultipartAliasAndOctetStream_analyzeDocument_shouldNormalizeCanonicalMimeType() throws IOException {
+    void givenMultipartAliasAndOctetStream_analyzeDocument_shouldNormalizeCanonicalMimeType() {
         String payloadJson = """
                 {
                   "documentCategory": "DIPLOMA",
@@ -302,5 +304,17 @@ class DocumentVisionAnalysisServiceTest {
 
         assertThat(aliasResult.contentType()).isEqualTo("image/jpeg");
         assertThat(octetResult.contentType()).isEqualTo("image/jpeg");
+    }
+
+    @Test
+    @DisplayName("analyzeDocument (MultipartFile) - should wrap IOException in UncheckedIOException")
+    void givenUnreadableMultipartFile_analyzeDocument_shouldThrowUncheckedIOException() throws IOException {
+        MultipartFile unreadableFile = mock(MultipartFile.class);
+        when(unreadableFile.isEmpty()).thenReturn(false);
+        when(unreadableFile.getInputStream()).thenThrow(new IOException("Disk read failure"));
+
+        assertThatThrownBy(() -> service.analyzeDocument(unreadableFile, APP_ID, VACANCY_ID, null))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessageContaining("Failed to read uploaded image file");
     }
 }

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{interview.list.title})}">
+    <title>Співбесіди - CandidAI</title>
+</head>
+<body class="bg-light">
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="container pb-5">
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${successMessage}">Успіх</span>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <span th:text="${errorMessage}">Помилка</span>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1" th:text="#{interview.list.heading}">Графік співбесід</h2>
+            <p class="text-muted mb-0" th:text="#{interview.list.subtitle}">
+                Призначення, перенесення та контроль проведення інтерв'ю
+            </p>
+        </div>
+        <a th:href="@{/vacancies}" class="btn btn-outline-secondary">
+            &larr; <span th:text="#{nav.vacancies}">Вакансії</span>
+        </a>
+    </div>
+
+    <div class="card mb-4 border-0 shadow-sm">
+        <div class="card-body">
+            <form th:action="@{/interviews}" method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="statusFilter" class="form-label small fw-semibold"
+                           th:text="#{interview.th.status}">Статус</label>
+                    <select id="statusFilter" name="status" class="form-select form-select-sm">
+                        <option value="" th:text="#{vacancies.filter.allStatuses}">Всі статуси</option>
+                        <option th:each="st : ${statuses}"
+                                th:value="${st}"
+                                th:text="${st}"
+                                th:selected="${st == selectedStatus}">SCHEDULED</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-check">
+                        <input id="mineCheckbox" class="form-check-input" type="checkbox"
+                               name="mine" value="true" th:checked="${mine}">
+                        <label class="form-check-label small fw-semibold" for="mineCheckbox"
+                               th:text="#{interview.list.filter.mine}">Лише мої</label>
+                    </div>
+                </div>
+                <div class="col-md-5 text-md-end">
+                    <div class="d-inline-flex gap-2">
+                        <button type="submit" class="btn btn-outline-primary btn-sm"
+                                th:text="#{vacancies.filter.apply}">Фільтрувати</button>
+                        <a th:href="@{/interviews}" class="btn btn-outline-secondary btn-sm"
+                           th:text="#{interview.list.filter.all}">Усі співбесіди</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th scope="col" th:text="#{interview.th.candidate}">Кандидат / Заявка</th>
+                    <th scope="col" th:text="#{interview.th.interviewer}">Інтерв'юер</th>
+                    <th scope="col" th:text="#{interview.th.type}">Тип</th>
+                    <th scope="col" th:text="#{interview.th.scheduledAt}">Дата та час</th>
+                    <th scope="col" th:text="#{interview.th.duration}">Тривалість</th>
+                    <th scope="col" th:text="#{interview.th.status}">Статус</th>
+                    <th scope="col" th:text="#{interview.th.link}">Зустріч</th>
+                    <th scope="col" class="text-end" th:text="#{interview.th.actions}">Дії</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(items)}">
+                    <td colspan="8" class="text-center py-4 text-muted" th:text="#{interview.list.empty}">
+                        Співбесід за обраними параметрами не знайдено.
+                    </td>
+                </tr>
+                <tr th:each="item : ${items}">
+                    <td>
+                        <div class="fw-bold" th:text="${item.candidateName}">Іван Петренко</div>
+                        <div class="text-muted small" th:text="${item.candidateEmail}">ivan@example.com</div>
+                    </td>
+                    <td th:text="${item.interview.interviewerName}">Alex Lead</td>
+                    <td th:text="${item.interview.type}">TECHNICAL</td>
+                    <td th:text="${#temporals.format(item.interview.scheduledAt, 'dd.MM.yyyy HH:mm')}">
+                        15.05.2028 12:00
+                    </td>
+                    <td th:text="${item.interview.durationMinutes} + ' min'">60 min</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${item.interview.status.name() == 'COMPLETED'} ? 'bg-success' : (${item.interview.status.name() == 'CANCELLED'} ? 'bg-danger' : 'bg-primary')"
+                              th:text="${item.interview.status}">SCHEDULED</span>
+                    </td>
+                    <td>
+                        <a th:if="${item.interview.meetingLink != null}"
+                           th:href="${item.interview.meetingLink}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-sm btn-outline-info"
+                           th:text="#{interview.btn.join}">Приєднатися</a>
+                        <span th:unless="${item.interview.meetingLink != null}" class="text-muted">—</span>
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                            <a th:href="@{/applications/{appId}(appId=${item.interview.applicationId})}"
+                               class="btn btn-sm btn-outline-secondary"
+                               th:text="#{interview.btn.application}">Заявка</a>
+                            <a th:if="${item.canModify}"
+                               th:href="@{/interviews/{id}/reschedule(id=${item.interview.id})}"
+                               class="btn btn-sm btn-outline-primary"
+                               th:text="#{interview.btn.reschedule}">Перенести</a>
+                            <form th:if="${item.canModify}"
+                                  th:action="@{/interviews/{id}/complete(id=${item.interview.id})}"
+                                  method="post"
+                                  class="m-0">
+                                <button type="submit" class="btn btn-sm btn-outline-success"
+                                        th:text="#{interview.btn.complete}">Завершити</button>
+                            </form>
+                            <a th:if="${item.canModify}"
+                               th:href="@{/interviews/{id}/cancel(id=${item.interview.id})}"
+                               class="btn btn-sm btn-outline-danger"
+                               th:text="#{interview.btn.cancel}">Скасувати</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

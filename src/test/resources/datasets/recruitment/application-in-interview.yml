@@ -1,0 +1,19 @@
+vacancies:
+  - id: "00000000-0000-0000-0000-000000000010"
+    company_id: "c0000000-0000-0000-0000-000000000003"
+    author_id: "a0000000-0000-0000-0000-000000000001"
+    assigned_recruiter_id: "a0000000-0000-0000-0000-000000000001"
+    title: "Senior Java Developer"
+    category: "ENGINEERING"
+    status: "OPEN"
+    deleted: false
+
+applications:
+  - id: "00000000-0000-0000-0000-000000000001"
+    vacancy_id: "00000000-0000-0000-0000-000000000010"
+    candidate_id: "c0000000-0000-0000-0000-000000000001"
+    candidate_name: "John Doe"
+    email: "john.doe@example.com"
+    phone: "+380501234567"
+    resume_url: "https://storage.candidai.ukma.edu.ua/resumes/john_doe.pdf"
+    status: "INTERVIEW"

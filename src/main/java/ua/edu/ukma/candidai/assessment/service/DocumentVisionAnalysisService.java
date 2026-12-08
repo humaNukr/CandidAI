@@ -1,6 +1,7 @@
 package ua.edu.ukma.candidai.assessment.service;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -55,17 +56,20 @@ public class DocumentVisionAnalysisService {
             UUID applicationId,
             UUID vacancyId,
             String additionalContext
-    ) throws IOException {
-        ImageFormat imageFormat = ImageFormat.resolve(file);
-
-        return analyzeDocument(
-                new ByteArrayResource(file.getBytes()),
-                imageFormat.getSpringMimeType(),
-                file.getOriginalFilename(),
-                applicationId,
-                vacancyId,
-                additionalContext
-        );
+    ) {
+        try {
+            ImageFormat imageFormat = ImageFormat.resolve(file);
+            return analyzeDocument(
+                    new ByteArrayResource(file.getBytes()),
+                    imageFormat.getSpringMimeType(),
+                    file.getOriginalFilename(),
+                    applicationId,
+                    vacancyId,
+                    additionalContext
+            );
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to read uploaded image file", ex);
+        }
     }
 
     public DocumentAnalysisResult analyzeDocument(

@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.io.IOException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -88,7 +87,7 @@ public class AssessmentController {
             @RequestParam(value = "applicationId", required = false) UUID applicationId,
             @RequestParam(value = "vacancyId", required = false) UUID vacancyId,
             @RequestParam(value = "context", required = false) String context
-    ) throws IOException {
+    ) {
         return documentVisionAnalysisService.analyzeDocument(file, applicationId, vacancyId, context);
     }
 

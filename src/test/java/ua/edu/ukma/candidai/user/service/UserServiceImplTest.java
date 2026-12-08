@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
@@ -36,6 +37,9 @@ class UserServiceImplTest {
     @Mock
     private CommonGenerator commonGenerator;
 
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -47,6 +51,7 @@ class UserServiceImplTest {
         UserResponse expectedResponse = sampleUserResponse();
 
         when(userRepository.existsByEmailIgnoreCase(DEFAULT_EMAIL)).thenReturn(false);
+        when(passwordEncoder.encode(request.password())).thenReturn("encoded-password");
         when(commonGenerator.uuid()).thenReturn(DEFAULT_USER_ID);
         when(commonGenerator.now()).thenReturn(DEFAULT_NOW);
         when(userRepository.save(any(User.class))).thenReturn(user);

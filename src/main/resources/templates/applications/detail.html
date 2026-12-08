@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{application.detail.title})}">
+    <title>Деталі заявки - CandidAI</title>
+</head>
+<body class="bg-light">
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="container my-4 pb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="h3 fw-bold mb-1" th:text="#{application.detail.heading}">Картка заявки кандидата</h2>
+            <p class="text-muted mb-0" th:text="${vacancyTitle}">Назва вакансії</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a th:if="${canScheduleInterview}"
+               th:href="@{/interviews/new(applicationId=${app.id})}"
+               class="btn btn-primary"
+               th:text="#{application.btn.scheduleInterview}">
+                Призначити інтерв'ю
+            </a>
+            <a th:href="@{/vacancies/{vacancyId}/applications(vacancyId=${app.vacancyId})}"
+               class="btn btn-outline-secondary">
+                &larr; <span th:text="#{application.detail.backToApplications}">До списку заявок</span>
+            </a>
+        </div>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${successMessage}">Повідомлення успіху</span>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <span th:text="${errorMessage}">Повідомлення помилки</span>
+    </div>
+
+    <div class="row g-4">
+        <!-- Candidate Info + Status Transitions -->
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white fw-semibold" th:text="#{application.detail.infoHeading}">
+                    Інформація про кандидата
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5 text-muted" th:text="#{application.detail.candidate}">Кандидат</dt>
+                        <dd class="col-sm-7 fw-bold" th:text="${app.candidateName}">Іван Петренко</dd>
+
+                        <dt class="col-sm-5 text-muted" th:text="#{application.detail.email}">Електронна пошта</dt>
+                        <dd class="col-sm-7" th:text="${app.email}">ivan@example.com</dd>
+
+                        <dt class="col-sm-5 text-muted" th:text="#{application.detail.phone}">Телефон</dt>
+                        <dd class="col-sm-7"
+                            th:text="${app.phone != null && !app.phone.isBlank() ? app.phone : '—'}">—</dd>
+
+                        <dt class="col-sm-5 text-muted" th:text="#{application.detail.resume}">Резюме</dt>
+                        <dd class="col-sm-7">
+                            <a th:if="${app.resumeUrl != null}"
+                               th:href="${app.resumeUrl}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="btn btn-sm btn-outline-primary"
+                               th:text="#{application.btn.viewResume}">Переглянути</a>
+                            <span th:unless="${app.resumeUrl != null}" class="text-muted">—</span>
+                        </dd>
+
+                        <dt class="col-sm-5 text-muted" th:text="#{application.detail.aiScore}">AI Оцінка</dt>
+                        <dd class="col-sm-7">
+                            <span th:if="${app.matchingScore != null}"
+                                  class="badge rounded-pill"
+                                  th:classappend="${app.matchingScore >= 80} ? 'bg-success' : (${app.matchingScore >= 60} ? 'bg-warning text-dark' : 'bg-secondary')"
+                                  th:text="${app.matchingScore} + '%'">85%</span>
+                            <span th:unless="${app.matchingScore != null}"
+                                  class="badge bg-light text-muted border"
+                                  th:text="#{application.score.pending}">Очікує</span>
+                        </dd>
+
+                        <dt class="col-sm-5 text-muted" th:text="#{application.th.status}">Статус</dt>
+                        <dd class="col-sm-7">
+                            <span class="badge"
+                                  th:classappend="${app.status.name() == 'APPLIED'} ? 'bg-info text-dark' : (${app.status.name() == 'OFFER' or app.status.name() == 'HIRED'} ? 'bg-success' : (${app.status.name() == 'REJECTED'} ? 'bg-danger' : 'bg-primary'))"
+                                  th:text="${app.status}">APPLIED</span>
+                        </dd>
+
+                        <dt class="col-sm-5 text-muted" th:text="#{application.detail.appliedAt}">Дата подання</dt>
+                        <dd class="col-sm-7"
+                            th:text="${#temporals.format(app.appliedAt, 'dd.MM.yyyy HH:mm')}">17.10.2026 14:00</dd>
+
+                        <dt class="col-sm-5 text-muted" th:text="#{application.detail.comment}">Коментар</dt>
+                        <dd class="col-sm-7 mb-0"
+                            th:text="${app.comment != null && !app.comment.isBlank() ? app.comment : '—'}">—</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <!-- Pipeline Status Transitions (RECRUITER / ADMIN) -->
+            <div class="card shadow-sm border-0" sec:authorize="hasAnyRole('RECRUITER', 'ADMIN')">
+                <div class="card-header bg-white fw-semibold" th:text="#{application.detail.statusHeading}">
+                    Управління статусом у воронці
+                </div>
+                <div class="card-body">
+                    <div th:if="${#lists.isEmpty(availableStatuses)}" class="alert alert-secondary mb-0"
+                         th:text="#{application.detail.terminalStatus(${app.status})}">
+                        Заявка перебуває у фінальному статусі.
+                    </div>
+
+                    <form th:unless="${#lists.isEmpty(availableStatuses)}"
+                          th:action="@{/applications/{id}/status(id=${app.id})}"
+                          th:object="${statusForm}"
+                          method="post"
+                          novalidate>
+                        <div class="mb-3">
+                            <label for="statusSelect" class="form-label fw-semibold"
+                                   th:text="#{application.detail.targetStatus}">Цільовий статус</label>
+                            <select id="statusSelect" th:field="*{status}" class="form-select" th:errorclass="is-invalid">
+                                <option th:each="st : ${availableStatuses}"
+                                        th:value="${st}"
+                                        th:text="${st}">SCREENING</option>
+                            </select>
+                            <div class="invalid-feedback"
+                                 th:if="${#fields.hasErrors('status')}"
+                                 th:errors="*{status}">Status error</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="statusComment" class="form-label fw-semibold"
+                                   th:text="#{application.detail.statusComment}">Коментар / причина</label>
+                            <textarea id="statusComment"
+                                      th:field="*{comment}"
+                                      rows="3"
+                                      class="form-control"
+                                      th:errorclass="is-invalid"
+                                      th:placeholder="#{application.detail.statusCommentPlaceholder}"></textarea>
+                            <div class="invalid-feedback"
+                                 th:if="${#fields.hasErrors('comment')}"
+                                 th:errors="*{comment}">Comment error</div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100"
+                                th:text="#{application.detail.updateStatusBtn}">
+                            Оновити статус
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Aggregated Evaluation + Feedbacks -->
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white fw-semibold" th:text="#{application.detail.evaluationHeading}">
+                    Агрегована оцінка інтерв'юерів
+                </div>
+                <div class="card-body">
+                    <div class="row text-center mb-3">
+                        <div class="col-sm-6">
+                            <div class="text-muted small" th:text="#{application.detail.averageScore}">Середній бал</div>
+                            <div class="fs-4 fw-bold"
+                                 th:text="${#numbers.formatDecimal(evaluation.averageScore, 1, 2)} + ' / 5.00'">
+                                0.00 / 5.00
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="text-muted small" th:text="#{application.detail.recommendedDecision}">Рекомендація</div>
+                            <span class="badge fs-6 mt-1"
+                                  th:classappend="${evaluation.recommendedDecision.name() == 'HIRE'} ? 'bg-success' : 'bg-danger'"
+                                  th:text="${evaluation.recommendedDecision}">HIRE</span>
+                        </div>
+                    </div>
+                    <p class="mb-0 text-muted small">
+                        <strong th:text="#{application.detail.evaluationReason}">Обґрунтування</strong>:
+                        <span th:text="${evaluation.summaryReason}">Summary</span>
+                    </p>
+                    <p th:if="${#lists.isEmpty(feedbacks)}" class="text-warning small mt-2 mb-0"
+                       th:text="#{application.detail.noEvaluationHint}">
+                        Фідбеки ще не подані. Перехід у OFFER дозволено лише після позитивної оцінки.
+                    </p>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white fw-semibold" th:text="#{application.detail.feedbackHeading}">
+                    Відгуки технічних інтерв'юерів
+                </div>
+                <div class="card-body">
+                    <div th:if="${#lists.isEmpty(feedbacks)}" class="text-muted text-center py-3"
+                         th:text="#{application.detail.noFeedbacks}">
+                        Ще немає жодного відгуку про співбесіду.
+                    </div>
+                    <div th:unless="${#lists.isEmpty(feedbacks)}" class="list-group list-group-flush">
+                        <div th:each="fb : ${feedbacks}" class="list-group-item px-0">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong th:text="${fb.interviewerName}">Alex Lead</strong>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-secondary" th:text="${fb.technicalScore} + '/5'">5/5</span>
+                                    <span class="badge"
+                                          th:classappend="${fb.decision.name() == 'HIRE'} ? 'bg-success' : 'bg-danger'"
+                                          th:text="${fb.decision}">HIRE</span>
+                                </div>
+                            </div>
+                            <p class="mb-1" th:text="${fb.notes}">Notes</p>
+                            <small class="text-muted"
+                                   th:text="${#temporals.format(fb.createdAt, 'dd.MM.yyyy HH:mm')}">01.12.2026</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white fw-semibold" th:text="#{application.detail.feedbackFormHeading}">
+                    Подати фідбек за результатами співбесіди
+                </div>
+                <div class="card-body">
+                    <div th:unless="${canSubmitFeedback}" class="alert alert-info mb-0"
+                         th:text="#{application.detail.feedbackOnlyInterview}">
+                        Подача фідбеку доступна лише для заявок у статусі INTERVIEW.
+                    </div>
+
+                    <form th:if="${canSubmitFeedback}"
+                          th:action="@{/applications/{id}/feedbacks(id=${app.id})}"
+                          th:object="${feedbackForm}"
+                          method="post"
+                          novalidate>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="interviewerName" class="form-label fw-semibold"
+                                       th:text="#{application.detail.interviewerName}">Ім'я інтерв'юера</label>
+                                <input id="interviewerName"
+                                       type="text"
+                                       th:field="*{interviewerName}"
+                                       class="form-control"
+                                       th:errorclass="is-invalid">
+                                <div class="invalid-feedback"
+                                     th:if="${#fields.hasErrors('interviewerName')}"
+                                     th:errors="*{interviewerName}">Error</div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label for="technicalScore" class="form-label fw-semibold"
+                                       th:text="#{application.detail.technicalScore}">Оцінка (1-5)</label>
+                                <input id="technicalScore"
+                                       type="number"
+                                       min="1"
+                                       max="5"
+                                       th:field="*{technicalScore}"
+                                       class="form-control"
+                                       th:errorclass="is-invalid">
+                                <div class="invalid-feedback"
+                                     th:if="${#fields.hasErrors('technicalScore')}"
+                                     th:errors="*{technicalScore}">Error</div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label for="decision" class="form-label fw-semibold"
+                                       th:text="#{application.detail.decision}">Рішення</label>
+                                <select id="decision" th:field="*{decision}" class="form-select"
+                                        th:errorclass="is-invalid">
+                                    <option th:each="dec : ${decisions}"
+                                            th:value="${dec}"
+                                            th:text="${dec}">HIRE</option>
+                                </select>
+                                <div class="invalid-feedback"
+                                     th:if="${#fields.hasErrors('decision')}"
+                                     th:errors="*{decision}">Error</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="notes" class="form-label fw-semibold"
+                                   th:text="#{application.detail.notes}">Детальні нотатки</label>
+                            <textarea id="notes"
+                                      rows="3"
+                                      th:field="*{notes}"
+                                      class="form-control"
+                                      th:errorclass="is-invalid"
+                                      th:placeholder="#{application.detail.notesPlaceholder}"></textarea>
+                            <div class="invalid-feedback"
+                                 th:if="${#fields.hasErrors('notes')}"
+                                 th:errors="*{notes}">Error</div>
+                        </div>
+
+                        <button type="submit" class="btn btn-success"
+                                th:text="#{application.detail.submitFeedbackBtn}">
+                            Зберегти фідбек
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

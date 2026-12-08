@@ -2,12 +2,16 @@ package ua.edu.ukma.candidai.vacancy.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.edu.ukma.candidai.common.audit.annotation.AuditAction;
+import ua.edu.ukma.candidai.common.config.CacheConfig;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
@@ -41,6 +45,11 @@ class VacancyServiceImpl implements VacancyService {
 
     @Override
     @Transactional
+    @CacheEvict(
+            value = CacheConfig.COMPANIES_BY_ID_CACHE,
+            key = "#request.companyId()",
+            condition = "#request.companyId() != null"
+    )
     @AuditAction(action = "CREATE_VACANCY", description = "Create new vacancy")
     public VacancyResponse createVacancy(CreateVacancyRequest request) {
         if (vacancyRepository.existsByAuthorIdAndTitleIgnoreCaseAndStatusAndDeletedFalse(
@@ -67,6 +76,7 @@ class VacancyServiceImpl implements VacancyService {
     }
 
     @Override
+    @Cacheable(value = CacheConfig.VACANCIES_BY_ID_CACHE, key = "#id")
     public VacancyResponse getVacancyById(UUID id) {
         Vacancy vacancy = findActiveVacancyOrThrow(id);
         return vacancyMapper.toResponse(vacancy);
@@ -74,6 +84,10 @@ class VacancyServiceImpl implements VacancyService {
 
     @Override
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = CacheConfig.VACANCIES_BY_ID_CACHE, key = "#id"),
+            @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, allEntries = true)
+    })
     @AuditAction(action = "UPDATE_VACANCY_STATUS", description = "Update vacancy status")
     public VacancyResponse updateVacancyStatus(UUID id, UpdateVacancyStatusRequest request) {
         Vacancy vacancy = findActiveVacancyOrThrow(id);
@@ -97,6 +111,10 @@ class VacancyServiceImpl implements VacancyService {
 
     @Override
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = CacheConfig.VACANCIES_BY_ID_CACHE, key = "#id"),
+            @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, allEntries = true)
+    })
     @AuditAction(action = "DELETE_VACANCY", description = "Archive vacancy")
     public void deleteVacancy(UUID id) {
         Vacancy vacancy = findActiveVacancyOrThrow(id);

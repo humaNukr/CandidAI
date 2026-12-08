@@ -15,6 +15,10 @@ public interface InterviewService {
 
     InterviewResponse getInterviewById(UUID id);
 
+    List<InterviewResponse> getAllInterviews();
+
+    List<InterviewResponse> getInterviewsForCandidate(UUID candidateId);
+
     List<InterviewResponse> getInterviewsByApplicationId(UUID applicationId);
 
     List<InterviewResponse> getInterviewsByInterviewerId(UUID interviewerId);

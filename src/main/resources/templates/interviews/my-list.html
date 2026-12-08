@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{interview.my.title})}">
+    <title>Мої співбесіди - CandidAI</title>
+</head>
+<body class="bg-light">
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="container pb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1" th:text="#{interview.my.heading}">Мої співбесіди</h2>
+            <p class="text-muted mb-0" th:text="#{interview.my.subtitle}">
+                Призначені вам співбесіди та посилання на зустрічі
+            </p>
+        </div>
+        <a th:href="@{/vacancies}" class="btn btn-outline-secondary">
+            &larr; <span th:text="#{nav.vacancies}">Вакансії</span>
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th scope="col" th:text="#{interview.th.interviewer}">Інтерв'юер</th>
+                    <th scope="col" th:text="#{interview.th.type}">Тип</th>
+                    <th scope="col" th:text="#{interview.th.scheduledAt}">Дата та час</th>
+                    <th scope="col" th:text="#{interview.th.duration}">Тривалість</th>
+                    <th scope="col" th:text="#{interview.th.status}">Статус</th>
+                    <th scope="col" th:text="#{interview.th.link}">Зустріч</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(interviews)}">
+                    <td colspan="6" class="text-center py-4 text-muted" th:text="#{interview.my.empty}">
+                        У вас поки немає призначених співбесід.
+                    </td>
+                </tr>
+                <tr th:each="iv : ${interviews}">
+                    <td class="fw-semibold" th:text="${iv.interviewerName}">Alex Lead</td>
+                    <td th:text="${iv.type}">TECHNICAL</td>
+                    <td th:text="${#temporals.format(iv.scheduledAt, 'dd.MM.yyyy HH:mm')}">
+                        15.05.2028 12:00
+                    </td>
+                    <td th:text="${iv.durationMinutes} + ' min'">60 min</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${iv.status.name() == 'COMPLETED'} ? 'bg-success' : (${iv.status.name() == 'CANCELLED'} ? 'bg-danger' : 'bg-primary')"
+                              th:text="${iv.status}">SCHEDULED</span>
+                    </td>
+                    <td>
+                        <a th:if="${iv.meetingLink != null}"
+                           th:href="${iv.meetingLink}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-sm btn-outline-primary"
+                           th:text="#{interview.btn.join}">Приєднатися</a>
+                        <span th:unless="${iv.meetingLink != null}" class="text-muted">—</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
