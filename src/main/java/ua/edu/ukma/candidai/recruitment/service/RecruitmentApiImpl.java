@@ -8,6 +8,7 @@ import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.request.UpdateApplicationStatusRequest;
 import ua.edu.ukma.candidai.recruitment.dto.response.ApplicationResponse;
 
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -18,7 +19,17 @@ class RecruitmentApiImpl implements RecruitmentApi {
 
     @Override
     public ApplicationDetails getApplication(UUID applicationId) {
-        ApplicationResponse app = applicationService.getById(applicationId);
+        return toDetails(applicationService.getById(applicationId));
+    }
+
+    @Override
+    public List<ApplicationDetails> getApplicationsByCandidateId(UUID candidateId) {
+        return applicationService.getApplicationsByCandidate(candidateId).stream()
+                .map(this::toDetails)
+                .toList();
+    }
+
+    private ApplicationDetails toDetails(ApplicationResponse app) {
         return new ApplicationDetails(
                 app.id(),
                 app.vacancyId(),

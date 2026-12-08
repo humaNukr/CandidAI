@@ -32,6 +32,8 @@ public interface ApplicationService {
 
     InterviewFeedbackResponse submitFeedback(UUID id, SubmitInterviewFeedbackRequest request);
 
+    InterviewFeedbackResponse submitFeedback(UUID id, SubmitInterviewFeedbackRequest request, UUID interviewerId);
+
     List<InterviewFeedbackResponse> getFeedbacks(UUID id);
 
     EvaluationResult evaluateCandidate(UUID id);
@@ -39,4 +41,6 @@ public interface ApplicationService {
     List<ApplicationResponse> getApplicationsByVacancy(UUID vacancyId);
 
     List<ApplicationResponse> getApplicationsByVacancy(UUID vacancyId, boolean sortByScore);
+
+    List<ApplicationResponse> getApplicationsByCandidate(UUID candidateId);
 }

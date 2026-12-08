@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{interview.cancel.title})}">
+    <title>Скасування співбесіди - CandidAI</title>
+</head>
+<body class="bg-light">
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="container pb-5 form-container-narrow">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h4 class="mb-1 text-danger" th:text="#{interview.cancel.heading}">Скасування співбесіди</h4>
+            <p class="text-muted small mb-0" th:text="${interview.interviewerName} + ' — ' + ${interview.type}">
+                Interviewer
+            </p>
+        </div>
+        <div class="card-body p-4">
+            <form th:action="@{/interviews/{id}/cancel(id=${interview.id})}"
+                  th:object="${form}"
+                  method="post"
+                  novalidate>
+                <div class="mb-4">
+                    <label for="reason" class="form-label fw-semibold"
+                           th:text="#{interview.cancel.reason}">Причина скасування</label>
+                    <textarea id="reason" rows="3" th:field="*{reason}"
+                              class="form-control" th:errorclass="is-invalid"></textarea>
+                    <div class="invalid-feedback"
+                         th:if="${#fields.hasErrors('reason')}"
+                         th:errors="*{reason}">Error</div>
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <a th:href="@{/interviews}" class="btn btn-outline-secondary"
+                       th:text="#{interview.btn.backToList}">До списку співбесід</a>
+                    <button type="submit" class="btn btn-danger" th:text="#{interview.cancel.submit}">
+                        Підтвердити скасування
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

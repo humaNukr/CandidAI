@@ -1,28 +1,31 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('AI Screening History')}"></head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{assessment.history.title})}">
+    <title>Історія AI-скринінгу - CandidAI</title>
+</head>
 <body>
 <nav th:replace="~{fragments/layout :: navbar}"></nav>
 
 <main class="container mb-5">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0">AI Screening &amp; Document Analysis</h1>
+        <h1 class="h3 mb-0" th:text="#{assessment.history.heading}">AI-скринінг та аналіз документів</h1>
     </div>
 
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
 
     <div class="card mb-4">
-        <div class="card-header fw-semibold">Analyze Candidate Document (Image)</div>
+        <div class="card-header fw-semibold" th:text="#{assessment.upload.heading}">Аналіз документа кандидата (зображення)</div>
         <div class="card-body">
             <form th:action="@{/assessments/analyze-document}" method="post" enctype="multipart/form-data"
                   class="row g-3 align-items-end">
                 <div class="col-md-8">
-                    <label for="file" class="form-label">Select image (PNG, JPEG, WEBP)</label>
+                    <label for="file" class="form-label" th:text="#{assessment.upload.fileLabel}">Оберіть зображення (PNG, JPEG, WEBP)</label>
                     <input type="file" id="file" name="file" class="form-control" accept="image/png,image/jpeg,image/webp" required>
                 </div>
                 <div class="col-md-4">
-                    <button type="submit" class="btn btn-primary w-100">Analyze Document</button>
+                    <button type="submit" class="btn btn-primary w-100" th:text="#{assessment.upload.submit}">Проаналізувати документ</button>
                 </div>
             </form>
         </div>
@@ -30,15 +33,15 @@
 
     <form th:action="@{/assessments}" method="get" class="row g-2 mb-3 align-items-end">
         <div class="col-md-4">
-            <label for="status" class="form-label">Filter by Status</label>
+            <label for="status" class="form-label" th:text="#{assessment.filter.statusLabel}">Фільтр за статусом</label>
             <select id="status" name="status" class="form-select">
-                <option value="">All statuses</option>
+                <option value="" th:text="#{assessment.filter.allStatuses}">Усі статуси</option>
                 <option th:each="st : ${statuses}" th:value="${st}" th:text="${st}"
                         th:selected="${st == selectedStatus}"></option>
             </select>
         </div>
         <div class="col-md-2">
-            <button type="submit" class="btn btn-outline-secondary w-100">Filter</button>
+            <button type="submit" class="btn btn-outline-secondary w-100" th:text="#{assessment.filter.submit}">Фільтрувати</button>
         </div>
     </form>
 
@@ -46,17 +49,17 @@
         <table class="table table-striped align-middle">
             <thead>
             <tr>
-                <th>File / Source</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Score</th>
-                <th>Summary</th>
-                <th>Created At</th>
+                <th th:text="#{assessment.th.file}">Файл / Джерело</th>
+                <th th:text="#{assessment.th.type}">Тип</th>
+                <th th:text="#{assessment.th.status}">Статус</th>
+                <th th:text="#{assessment.th.score}">Оцінка</th>
+                <th th:text="#{assessment.th.summary}">Резюме</th>
+                <th th:text="#{assessment.th.createdAt}">Створено</th>
             </tr>
             </thead>
             <tbody>
             <tr th:if="${historyPage.empty}">
-                <td colspan="6" class="text-center text-muted py-4">No AI analysis records found.</td>
+                <td colspan="6" class="text-center text-muted py-4" th:text="#{assessment.history.empty}">Записів AI-аналізу не знайдено.</td>
             </tr>
             <tr th:each="item : ${historyPage.content}">
                 <td th:text="${item.fileName()}">resume.png</td>

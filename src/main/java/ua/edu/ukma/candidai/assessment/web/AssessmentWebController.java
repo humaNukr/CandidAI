@@ -1,6 +1,10 @@
 package ua.edu.ukma.candidai.assessment.web;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.MessageSource;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -8,12 +12,14 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.assessment.dto.AiAnalysisHistoryItem;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
@@ -21,76 +27,105 @@ import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.service.AssessmentService;
 import ua.edu.ukma.candidai.assessment.service.DocumentVisionAnalysisService;
+import ua.edu.ukma.candidai.assessment.web.dto.AnalyzeDocumentForm;
 
 import java.io.IOException;
-import java.util.Set;
+import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Thymeleaf web controller for AI screening history, document analysis, and manual retries.
- */
+@Slf4j
 @Controller
 @RequestMapping("/assessments")
 @RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
 public class AssessmentWebController {
 
-    private static final int DEFAULT_PAGE_SIZE = 10;
-    private static final Set<String> SUPPORTED_IMAGE_TYPES = Set.of(
-            "image/png",
-            "image/jpeg",
-            "image/webp"
-    );
+    private static final String REDIRECT_ASSESSMENTS = "redirect:/assessments";
+    private static final String VIEW_HISTORY = "assessments/history";
+    private static final String FLASH_SUCCESS = "successMessage";
+    private static final String FLASH_ERROR = "errorMessage";
 
     private final AssessmentService assessmentService;
     private final DocumentVisionAnalysisService documentVisionAnalysisService;
+    private final MessageSource messageSource;
 
     @GetMapping
     public String history(
             @RequestParam(required = false) AiAnalysisStatus status,
-            @PageableDefault(size = DEFAULT_PAGE_SIZE, sort = "createdAt", direction = Sort.Direction.DESC)
+            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable,
             Model model) {
         Page<AiAnalysisHistoryItem> historyPage = assessmentService.getAnalysisHistory(status, null, pageable);
         model.addAttribute("historyPage", historyPage);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("statuses", AiAnalysisStatus.values());
-        return "assessments/history";
+        return VIEW_HISTORY;
     }
 
     @PostMapping("/analyze-document")
     public String analyzeDocument(
-            @RequestParam("file") MultipartFile file,
-            RedirectAttributes redirectAttributes) throws IOException {
-        if (file == null || file.isEmpty()) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Please select a non-empty image file.");
-            return "redirect:/assessments";
+            @Valid @ModelAttribute AnalyzeDocumentForm uploadForm,
+            BindingResult bindingResult,
+            RedirectAttributes redirectAttributes,
+            Locale locale) throws IOException {
+        if (bindingResult.hasErrors()) {
+            String errorMsg = bindingResult.getAllErrors().stream()
+                    .findFirst()
+                    .map(DefaultMessageSourceResolvable::getDefaultMessage)
+                    .orElseGet(() -> resolveMessage("assessment.validation.file.invalid",
+                            new Object[]{}, "Invalid image file", locale));
+            redirectAttributes.addFlashAttribute(FLASH_ERROR, errorMsg);
+            return REDIRECT_ASSESSMENTS;
         }
-        String contentType = file.getContentType();
-        if (contentType == null || !SUPPORTED_IMAGE_TYPES.contains(contentType)) {
-            redirectAttributes.addFlashAttribute(
-                    "errorMessage",
-                    "Unsupported file type. Allowed: PNG, JPEG, WEBP."
-            );
-            return "redirect:/assessments";
-        }
-        DocumentAnalysisResult result = documentVisionAnalysisService.analyzeDocument(file, null, null, null);
-        redirectAttributes.addFlashAttribute(
-                "successMessage",
-                "Document analyzed (" + result.status() + "), score: " + result.analysis().matchingScore()
+
+        DocumentAnalysisResult result = documentVisionAnalysisService.analyzeDocument(
+                uploadForm.file(), null, null, null);
+        return redirectSuccess(
+                redirectAttributes,
+                "assessment.msg.analyzed",
+                new Object[]{result.status(), result.analysis().matchingScore()},
+                "Document analyzed (" + result.status() + "), score: " + result.analysis().matchingScore(),
+                locale
         );
-        return "redirect:/assessments";
     }
 
     @PostMapping("/applications/{applicationId}/retry")
     public String retryScreening(
             @PathVariable UUID applicationId,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            Locale locale) {
         AiScreeningResult result = assessmentService.executeScreening(applicationId);
-        redirectAttributes.addFlashAttribute(
-                "successMessage",
-                "AI screening executed for application " + applicationId + " with status " + result.status()
+        return redirectSuccess(
+                redirectAttributes,
+                "assessment.msg.retried",
+                new Object[]{applicationId, result.status()},
+                "AI screening executed for application " + applicationId + " with status " + result.status(),
+                locale
         );
-        return "redirect:/assessments";
+    }
+
+    @ExceptionHandler(IOException.class)
+    public String handleIoError(IOException ex, RedirectAttributes redirectAttributes, Locale locale) {
+        log.warn("Failed to read uploaded document image: {}", ex.getMessage());
+        redirectAttributes.addFlashAttribute(
+                FLASH_ERROR,
+                resolveMessage("assessment.validation.file.unreadable",
+                        new Object[]{}, "Cannot read uploaded image file", locale)
+        );
+        return REDIRECT_ASSESSMENTS;
+    }
+
+    private String redirectSuccess(
+            RedirectAttributes redirectAttributes,
+            String code,
+            Object[] args,
+            String defaultMessage,
+            Locale locale) {
+        redirectAttributes.addFlashAttribute(FLASH_SUCCESS, resolveMessage(code, args, defaultMessage, locale));
+        return REDIRECT_ASSESSMENTS;
+    }
+
+    private String resolveMessage(String code, Object[] args, String defaultMessage, Locale locale) {
+        return messageSource.getMessage(code, args, defaultMessage, locale);
     }
 }

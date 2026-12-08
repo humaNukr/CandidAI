@@ -1,40 +1,39 @@
 package ua.edu.ukma.candidai.assessment.web;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
-import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
-import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisPayload;
-import ua.edu.ukma.candidai.assessment.dto.DocumentAnalysisResult;
-import ua.edu.ukma.candidai.assessment.dto.ScreeningStatus;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.service.AssessmentService;
 import ua.edu.ukma.candidai.assessment.service.DocumentVisionAnalysisService;
-import ua.edu.ukma.candidai.common.security.jwt.JwtValidatorService;
+import ua.edu.ukma.candidai.common.config.MethodSecurityConfiguration;
+import ua.edu.ukma.candidai.common.config.TestSecurityConfiguration;
+import ua.edu.ukma.candidai.common.exception.WebExceptionAdvice;
 
-import java.time.Instant;
+import java.io.IOException;
 import java.util.List;
-import java.util.UUID;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static ua.edu.ukma.candidai.assessment.AssessmentTestResources.*;
 
 @WebMvcTest(AssessmentWebController.class)
+@Import({MethodSecurityConfiguration.class, TestSecurityConfiguration.class, WebExceptionAdvice.class})
 class AssessmentWebControllerTest {
+
+    private static final String ASSESSMENTS_URL = "/assessments";
+    private static final String ANALYZE_DOCUMENT_URL = "/assessments/analyze-document";
+    private static final String RETRY_URL = "/assessments/applications/" + SAMPLE_APP_ID + "/retry";
 
     @Autowired
     private MockMvc mockMvc;
@@ -45,51 +44,123 @@ class AssessmentWebControllerTest {
     @MockitoBean
     private DocumentVisionAnalysisService documentVisionAnalysisService;
 
-    @MockitoBean
-    private JwtValidatorService jwtValidatorService;
-
     @Test
     @WithMockUser(roles = "RECRUITER")
-    void history_shouldRenderHistoryView() throws Exception {
-        when(assessmentService.getAnalysisHistory(any(), any(), any())).thenReturn(Page.empty());
+    @DisplayName("GET /assessments - should render history view without status filter")
+    void givenRecruiterRole_history_shouldRenderHistoryView() throws Exception {
+        when(assessmentService.getAnalysisHistory(isNull(), isNull(), any()))
+                .thenReturn(Page.empty());
 
-        mockMvc.perform(get("/assessments"))
+        mockMvc.perform(get(ASSESSMENTS_URL))
                 .andExpect(status().isOk())
-                .andExpect(view().name("assessments/history"));
+                .andExpect(view().name("assessments/history"))
+                .andExpect(model().attributeExists("historyPage", "statuses"))
+                .andExpect(model().attribute("selectedStatus", (Object) null));
     }
 
     @Test
     @WithMockUser(roles = "RECRUITER")
-    void analyzeDocument_shouldAnalyzeImageAndRedirect() throws Exception {
-        MockMultipartFile file = new MockMultipartFile(
-                "file", "cv.png", "image/png", new byte[]{1, 2, 3});
-        when(documentVisionAnalysisService.analyzeDocument(any(), any(), any(), any()))
-                .thenReturn(new DocumentAnalysisResult(
-                        UUID.randomUUID(), null, null, "cv.png", "image/png", AiAnalysisStatus.COMPLETED,
-                        new DocumentAnalysisPayload(
-                                "RESUME", 90, "Strong candidate", List.of("Java"), "HIRE", false),
-                        null, 100L, Instant.now()));
+    @DisplayName("GET /assessments?status=COMPLETED - should pass selected status filter")
+    void givenStatusFilter_history_shouldRenderFilteredHistoryView() throws Exception {
+        when(assessmentService.getAnalysisHistory(eq(AiAnalysisStatus.COMPLETED), isNull(), any()))
+                .thenReturn(new PageImpl<>(List.of(aVisionHistoryItem())));
 
-        mockMvc.perform(multipart("/assessments/analyze-document").file(file).with(csrf()))
+        mockMvc.perform(get(ASSESSMENTS_URL).param("status", "COMPLETED"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("assessments/history"))
+                .andExpect(model().attribute("selectedStatus", AiAnalysisStatus.COMPLETED));
+    }
+
+    @Test
+    @WithMockUser(roles = "CANDIDATE")
+    @DisplayName("GET /assessments - should forbid CANDIDATE role with 403")
+    void givenCandidateRole_history_shouldReturnForbidden() throws Exception {
+        mockMvc.perform(get(ASSESSMENTS_URL))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(assessmentService);
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("POST /assessments/analyze-document - valid PNG should analyze and redirect with successMessage")
+    void givenValidPngFile_analyzeDocument_shouldAnalyzeAndRedirect() throws Exception {
+        when(documentVisionAnalysisService.analyzeDocument(any(), isNull(), isNull(), isNull()))
+                .thenReturn(aCompletedDocumentResult());
+
+        mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL)
+                        .file(aValidPngFile())
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/assessments"))
+                .andExpect(redirectedUrl(ASSESSMENTS_URL))
                 .andExpect(flash().attributeExists("successMessage"));
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("POST /assessments/analyze-document - empty file should fail @ValidImageFile without calling service")
+    void givenEmptyFile_analyzeDocument_shouldRedirectWithValidationError() throws Exception {
+        mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL)
+                        .file(anEmptyPngFile())
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(ASSESSMENTS_URL))
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        verifyNoInteractions(documentVisionAnalysisService);
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("POST /assessments/analyze-document - unsupported PDF should fail @ValidImageFile")
+    void givenUnsupportedPdfFile_analyzeDocument_shouldRedirectWithValidationError() throws Exception {
+        mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL)
+                        .file(anUnsupportedPdfFile())
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(ASSESSMENTS_URL))
+                .andExpect(flash().attribute("errorMessage", UNSUPPORTED_PDF_ERROR));
+
+        verifyNoInteractions(documentVisionAnalysisService);
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("POST /assessments/analyze-document - IOException should be handled by @ExceptionHandler")
+    void givenIoFailure_analyzeDocument_shouldRedirectWithErrorMessage() throws Exception {
+        when(documentVisionAnalysisService.analyzeDocument(any(), isNull(), isNull(), isNull()))
+                .thenThrow(new IOException("Stream closed"));
+
+        mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL)
+                        .file(aValidPngFile())
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(ASSESSMENTS_URL))
+                .andExpect(flash().attributeExists("errorMessage"));
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void retryScreening_shouldExecuteAndRedirect() throws Exception {
-        UUID appId = UUID.randomUUID();
-        when(assessmentService.executeScreening(appId))
-                .thenReturn(new AiScreeningResult(
-                        appId, UUID.randomUUID(), ScreeningStatus.COMPLETED,
-                        88, true, "Good match", List.of(), List.of(), List.of(), null, Instant.now()));
+    @DisplayName("POST /assessments/applications/{id}/retry - valid ID should execute screening and redirect")
+    void givenValidApplicationId_retryScreening_shouldExecuteAndRedirect() throws Exception {
+        when(assessmentService.executeScreening(SAMPLE_APP_ID)).thenReturn(aCompletedScreeningResult());
 
-        mockMvc.perform(post("/assessments/applications/{id}/retry", appId).with(csrf()))
+        mockMvc.perform(post(RETRY_URL).with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/assessments"))
+                .andExpect(redirectedUrl(ASSESSMENTS_URL))
                 .andExpect(flash().attributeExists("successMessage"));
 
-        verify(assessmentService).executeScreening(appId);
+        verify(assessmentService).executeScreening(SAMPLE_APP_ID);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("POST /assessments/applications/{id}/retry - malformed UUID should return 404")
+    void givenMalformedApplicationId_retryScreening_shouldReturnNotFound() throws Exception {
+        mockMvc.perform(post("/assessments/applications/not-a-uuid/retry").with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"));
+
+        verifyNoInteractions(assessmentService);
     }
 }

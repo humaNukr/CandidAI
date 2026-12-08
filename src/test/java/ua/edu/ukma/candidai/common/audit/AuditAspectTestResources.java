@@ -197,7 +197,7 @@ public final class AuditAspectTestResources {
     }
 
     public static UpdateApplicationStatusRequest anOfferStatusRequest() {
-        return new UpdateApplicationStatusRequest(
+        return UpdateApplicationStatusRequest.of(
                 ApplicationStatus.OFFER,
                 "Recommended for offer"
         );

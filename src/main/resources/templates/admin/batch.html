@@ -1,65 +1,71 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Spring Batch Admin')}"></head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{batch.admin.title})}">
+    <title>Адміністрування Spring Batch - CandidAI</title>
+</head>
 <body>
 <nav th:replace="~{fragments/layout :: navbar}"></nav>
 
 <main class="container mb-5">
-    <h1 class="h3 mb-4">Spring Batch Administration</h1>
+    <h1 class="h3 mb-4" th:text="#{batch.admin.heading}">Адміністрування Spring Batch</h1>
 
     <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
 
     <div class="card mb-4">
-        <div class="card-header fw-semibold">Launch Application Export Job (CSV)</div>
+        <div class="card-header fw-semibold" th:text="#{batch.export.heading}">Запуск експорту заявок (CSV)</div>
         <div class="card-body">
             <form th:action="@{/admin/batch/application-export}" method="post" class="row g-3 align-items-end">
                 <div class="col-md-6">
-                    <label for="status" class="form-label">Filter Applications by Status (optional)</label>
+                    <label for="status" class="form-label" th:text="#{batch.export.statusLabel}">Фільтр заявок за статусом (необов'язково)</label>
                     <select id="status" name="status" class="form-select">
-                        <option value="">All applications</option>
+                        <option value="" th:text="#{batch.export.allApplications}">Усі заявки</option>
                         <option th:each="st : ${statuses}" th:value="${st}" th:text="${st}"></option>
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <button type="submit" class="btn btn-primary w-100">Run Export Job</button>
+                    <button type="submit" class="btn btn-primary w-100" th:text="#{batch.export.submit}">Запустити експорт</button>
                 </div>
             </form>
         </div>
     </div>
 
     <div class="card mb-4">
-        <div class="card-header fw-semibold">Inspect Job Execution</div>
+        <div class="card-header fw-semibold" th:text="#{batch.lookup.heading}">Перевірити виконання задачі</div>
         <div class="card-body">
             <form th:action="@{/admin/batch}" method="get" class="row g-2 align-items-end">
                 <div class="col-md-4">
-                    <label for="executionId" class="form-label">Execution ID</label>
+                    <label for="executionId" class="form-label" th:text="#{batch.lookup.executionId}">ID виконання</label>
                     <input type="number" min="1" id="executionId" name="executionId" class="form-control" required>
                 </div>
                 <div class="col-md-2">
-                    <button type="submit" class="btn btn-outline-secondary w-100">Lookup</button>
+                    <button type="submit" class="btn btn-outline-secondary w-100" th:text="#{batch.lookup.submit}">Знайти</button>
                 </div>
             </form>
         </div>
     </div>
 
     <div th:if="${execution}" class="card">
-        <div class="card-header fw-semibold">Execution #<span th:text="${execution.executionId()}">1</span></div>
+        <div class="card-header fw-semibold">
+            <span th:text="#{batch.execution.heading}">Виконання #</span><span th:text="${execution.executionId()}">1</span>
+        </div>
         <div class="card-body">
             <dl class="row mb-0">
-                <dt class="col-sm-3">Job Name</dt>
+                <dt class="col-sm-3" th:text="#{batch.execution.jobName}">Назва задачі</dt>
                 <dd class="col-sm-9" th:text="${execution.jobName()}">applicationExportJob</dd>
 
-                <dt class="col-sm-3">Status</dt>
+                <dt class="col-sm-3" th:text="#{batch.execution.status}">Статус</dt>
                 <dd class="col-sm-9" th:text="${execution.status()}">COMPLETED</dd>
 
-                <dt class="col-sm-3">Read / Write / Skip</dt>
+                <dt class="col-sm-3" th:text="#{batch.execution.metrics}">Прочитано / Записано / Пропущено</dt>
                 <dd class="col-sm-9">
                     <span th:text="${execution.readCount()}">0</span> /
                     <span th:text="${execution.writeCount()}">0</span> /
                     <span th:text="${execution.skipCount()}">0</span>
                 </dd>
 
-                <dt class="col-sm-3">Output File</dt>
+                <dt class="col-sm-3" th:text="#{batch.execution.outputFile}">Вихідний файл</dt>
                 <dd class="col-sm-9" th:text="${execution.outputFile()}">applications-export.csv</dd>
             </dl>
         </div>
