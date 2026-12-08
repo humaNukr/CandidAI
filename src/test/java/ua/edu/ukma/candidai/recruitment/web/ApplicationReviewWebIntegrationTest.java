@@ -37,6 +37,7 @@ class ApplicationReviewWebIntegrationTest {
         vacancyId = UUID.randomUUID();
         applicationId = UUID.randomUUID();
         vacancyTitle = VACANCY_TITLE_PREFIX + vacancyId;
+        // Seed raw vacancy via JdbcClient to isolate MVC review flows from vacancy creation endpoints
         insertVacancy(jdbcClient, vacancyId, vacancyTitle);
     }
 
@@ -187,6 +188,7 @@ class ApplicationReviewWebIntegrationTest {
     void givenValidFeedback_submitFeedback_shouldPersistRowWithResolvedInterviewerId() throws Exception {
         insertApplication(jdbcClient, applicationId, vacancyId, ApplicationStatus.INTERVIEW);
 
+        // Authenticate as seeded RECRUITER_EMAIL (with TECH_LEAD role) so UserApi resolves SEED_RECRUITER_ID
         mockMvc.perform(post(feedbackUrl(applicationId))
                         .with(csrf())
                         .with(user(RECRUITER_EMAIL).roles("TECH_LEAD"))

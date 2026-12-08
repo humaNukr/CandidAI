@@ -59,6 +59,7 @@ class DocumentVisionAnalysisServiceTest {
     @BeforeEach
     void setUp() {
         chatModel = mock(ChatModel.class);
+        // ChatClient.Builder reads default options from ChatModel; real method avoids null options.
         when(chatModel.getOptions()).thenCallRealMethod();
         repository = mock(AiAnalysisRecordRepository.class);
         when(repository.save(any(AiAnalysisRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -94,6 +95,7 @@ class DocumentVisionAnalysisServiceTest {
                 "aws-cert.png",
                 APP_ID,
                 VACANCY_ID,
+                // Braces in context verify Spring AI template rendering treats user context safely.
                 "Verify cloud credentials {senior}"
         );
 
@@ -186,6 +188,7 @@ class DocumentVisionAnalysisServiceTest {
         assertThat(result.contentType()).isEqualTo("image/png");
         assertThat(result.status()).isEqualTo(AiAnalysisStatus.FALLBACK);
         assertThat(result.errorMessage()).contains("RuntimeException");
+        // Non-validation exception messages are redacted so internal errors do not leak.
         assertThat(result.errorMessage()).doesNotContain("Gemini API timeout");
         assertThat(result.processingTimeMs()).isGreaterThanOrEqualTo(0L);
 
@@ -221,6 +224,7 @@ class DocumentVisionAnalysisServiceTest {
 
         assertThat(result.status()).isEqualTo(AiAnalysisStatus.FALLBACK);
         assertThat(result.analysis().fallback()).isTrue();
+        // IllegalStateException from unavailableChatModel is preserved in errorMessage.
         assertThat(result.errorMessage()).contains("Gemini API key is not configured");
         verify(repository).save(any(AiAnalysisRecord.class));
     }
@@ -302,6 +306,7 @@ class DocumentVisionAnalysisServiceTest {
         DocumentAnalysisResult aliasResult = service.analyzeDocument(jpgAliasFile, APP_ID, VACANCY_ID, null);
         DocumentAnalysisResult octetResult = service.analyzeDocument(octetStreamJpegFile, APP_ID, VACANCY_ID, null);
 
+        // Both image/jpg alias and generic octet-stream normalize to canonical image/jpeg.
         assertThat(aliasResult.contentType()).isEqualTo("image/jpeg");
         assertThat(octetResult.contentType()).isEqualTo("image/jpeg");
     }

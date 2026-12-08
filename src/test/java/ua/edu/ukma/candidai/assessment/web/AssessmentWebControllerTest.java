@@ -56,6 +56,7 @@ class AssessmentWebControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("assessments/history"))
                 .andExpect(model().attributeExists("historyPage", "statuses"))
+                // Cast null to Object so MockMvc matches the single-arg attribute(String, Object) overload.
                 .andExpect(model().attribute("selectedStatus", (Object) null));
     }
 
@@ -120,6 +121,7 @@ class AssessmentWebControllerTest {
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(ASSESSMENTS_URL))
+                // Verifies i18n message resolution for @ValidImageFile format failure.
                 .andExpect(flash().attribute("errorMessage", UNSUPPORTED_PDF_ERROR));
 
         verifyNoInteractions(documentVisionAnalysisService);
@@ -158,6 +160,7 @@ class AssessmentWebControllerTest {
     @WithMockUser(roles = "ADMIN")
     @DisplayName("POST /assessments/applications/{id}/retry - malformed UUID should return 404")
     void givenMalformedApplicationId_retryScreening_shouldReturnNotFound() throws Exception {
+        // WebExceptionAdvice maps UUID MethodArgumentTypeMismatchException to the 404 error view.
         mockMvc.perform(post("/assessments/applications/not-a-uuid/retry").with(csrf()))
                 .andExpect(status().isNotFound())
                 .andExpect(view().name("error/404"));

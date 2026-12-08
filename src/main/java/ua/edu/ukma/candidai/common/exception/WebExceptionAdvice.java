@@ -16,6 +16,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.UUID;
 
 @Slf4j
+// Runs after GlobalExceptionHandler (HIGHEST_PRECEDENCE) so only MVC HTML controllers reach this advice.
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 @ControllerAdvice
 public class WebExceptionAdvice {
@@ -34,6 +35,7 @@ public class WebExceptionAdvice {
             MethodArgumentTypeMismatchException ex,
             HandlerMethod handlerMethod,
             Model model) throws MethodArgumentTypeMismatchException {
+        // Let REST controllers and non-UUID type mismatches fall through to default 400 ProblemDetail handling.
         if (AnnotatedElementUtils.hasAnnotation(handlerMethod.getBeanType(), RestController.class)
                 || !UUID.class.equals(ex.getRequiredType())) {
             throw ex;

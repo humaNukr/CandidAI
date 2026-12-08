@@ -19,6 +19,7 @@ public enum ImageFormat {
     JPEG("image/jpeg", MimeTypeUtils.IMAGE_JPEG),
     WEBP("image/webp", MimeTypeUtils.parseMimeType("image/webp"));
 
+    // 12 bytes covers PNG (8), JPEG (3), and RIFF+WEBP (bytes 0..3 and 8..11).
     static final int MAX_HEADER_BYTES = 12;
     private static final int WEBP_SIGNATURE_OFFSET = 8;
     private static final String GENERIC_OCTET_STREAM = "application/octet-stream";
@@ -31,6 +32,7 @@ public enum ImageFormat {
     private static final byte[] RIFF_MAGIC = {(byte) 0x52, (byte) 0x49, (byte) 0x46, (byte) 0x46};
     private static final byte[] WEBP_MAGIC = {(byte) 0x57, (byte) 0x45, (byte) 0x42, (byte) 0x50};
 
+    // Map legacy/browser JPEG MIME aliases (jpg, pjpeg) to canonical image/jpeg.
     private static final Map<String, ImageFormat> DECLARED_ALIASES = Map.of(
             "image/png", PNG,
             "image/jpeg", JPEG,
@@ -46,6 +48,7 @@ public enum ImageFormat {
         if (rawContentType == null || rawContentType.isBlank()) {
             return null;
         }
+        // Strip parameters like "; charset=UTF-8" before comparing MIME types.
         int semicolonIndex = rawContentType.indexOf(';');
         String baseType = (semicolonIndex >= 0 ? rawContentType.substring(0, semicolonIndex) : rawContentType)
                 .trim()
@@ -54,6 +57,7 @@ public enum ImageFormat {
     }
 
     public static boolean isGenericOrUnspecifiedMimeType(String rawContentType) {
+        // Clients/curl often send octet-stream or omit Content-Type; rely on magic bytes then.
         String baseType = extractBaseMimeType(rawContentType);
         return baseType == null || GENERIC_OCTET_STREAM.equals(baseType);
     }
@@ -90,6 +94,7 @@ public enum ImageFormat {
         ImageFormat detected = detectFromBytes(header)
                 .orElseThrow(() -> new IllegalArgumentException("Unsupported or invalid image file content"));
 
+        // Reject explicit non-generic MIME types that contradict the actual binary file header.
         String rawContentType = file.getContentType();
         if (!isGenericOrUnspecifiedMimeType(rawContentType)) {
             ImageFormat declared = fromDeclaredMimeType(rawContentType)

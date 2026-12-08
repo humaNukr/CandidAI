@@ -39,6 +39,7 @@ class StringListJsonConverterTest {
         assertThat(converter.convertToDatabaseColumn(List.of())).isEqualTo("[]");
         assertThat(converter.convertToEntityAttribute(null)).isEmpty();
         assertThat(converter.convertToEntityAttribute("   ")).isEmpty();
+        // Malformed DB JSON degrades to an empty list rather than failing entity hydration.
         assertThat(converter.convertToEntityAttribute("not-json{")).isEmpty();
     }
 
@@ -52,6 +53,7 @@ class StringListJsonConverterTest {
         record.setSuggestedQuestions(null);
         record.setExtractedHighlights(null);
 
+        // Direct invocation simulates JPA @PrePersist without requiring a database context.
         record.prePersist();
 
         assertThat(record.getId()).isNotNull();

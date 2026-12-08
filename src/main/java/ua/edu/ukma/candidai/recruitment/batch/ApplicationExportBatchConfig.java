@@ -81,6 +81,7 @@ public class ApplicationExportBatchConfig {
             RepositoryItemReader<Application> applicationExportReader,
             ItemProcessor<Application, ApplicationExportRow> applicationExportProcessor,
             FlatFileItemWriter<ApplicationExportRow> applicationExportWriter) {
+        // Process in small chunks; skip malformed rows (blank names) and retry transient DB glitches
         return new StepBuilder("exportApplicationsStep", jobRepository)
                 .<Application, ApplicationExportRow>chunk(CHUNK_SIZE)
                 .transactionManager(transactionManager)
@@ -100,6 +101,7 @@ public class ApplicationExportBatchConfig {
     public RepositoryItemReader<Application> applicationExportReader(
             ApplicationRepository applicationRepository,
             @Value("#{jobParameters['status']}") String statusParam) {
+        // Deterministic ordering by appliedAt + id prevents duplicates/gaps across paged reads
         Map<String, Sort.Direction> sorts = new LinkedHashMap<>();
         sorts.put("appliedAt", Sort.Direction.ASC);
         sorts.put("id", Sort.Direction.ASC);
@@ -109,6 +111,7 @@ public class ApplicationExportBatchConfig {
                 .pageSize(PAGE_SIZE)
                 .sorts(sorts);
 
+        // Switch repository query dynamically depending on whether optional status filter was supplied
         if (statusParam != null && !statusParam.isBlank()) {
             ApplicationStatus status = ApplicationStatus.valueOf(statusParam.trim().toUpperCase());
             builder.methodName("findByStatus").arguments(List.of(status));
@@ -121,6 +124,7 @@ public class ApplicationExportBatchConfig {
     @Bean
     public ItemProcessor<Application, ApplicationExportRow> applicationExportProcessor(VacancyApi vacancyApi) {
         return application -> {
+            // Throw IllegalArgumentException so step skip policy drops corrupt records without failing the job
             if (application.getCandidateName() == null || application.getCandidateName().isBlank()) {
                 throw new IllegalArgumentException(
                         "Skipping application " + application.getId() + " with blank candidate name");
@@ -158,11 +162,13 @@ public class ApplicationExportBatchConfig {
                 .delimiter(",")
                 .names("applicationId", "vacancyId", "vacancyTitle", "candidateName",
                         "maskedEmail", "status", "matchingScore", "appliedAt")
+                // Safe to overwrite on retry/restart because each launch supplies a timestamped filename
                 .shouldDeleteIfExists(true)
                 .build();
     }
 
     private String resolveVacancyTitle(VacancyApi vacancyApi, Application application) {
+        // Fall back gracefully so a missing/deleted vacancy never aborts the entire batch export
         try {
             return vacancyApi.getVacancyDetails(application.getVacancyId()).title();
         } catch (RuntimeException ex) {
@@ -173,6 +179,7 @@ public class ApplicationExportBatchConfig {
     }
 
     private String maskEmail(String email) {
+        // Mask local-part characters to avoid exposing raw candidate PII in exported CSV files
         if (email == null || !email.contains("@")) {
             return "***";
         }
@@ -184,6 +191,7 @@ public class ApplicationExportBatchConfig {
     }
 
     private String sanitizeCsv(String value) {
+        // Strip delimiters and line breaks to keep unquoted CSV columns well-formed
         if (value == null) {
             return "";
         }

@@ -9,12 +9,14 @@ import org.springframework.context.annotation.Bean;
 import ua.edu.ukma.candidai.starter.filter.CommonResponseMetadataFilter;
 import ua.edu.ukma.candidai.starter.properties.CandidAiStarterProperties;
 
+// Activates only in Servlet web apps and stays enabled by default unless candidai.starter.enabled=false.
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(CandidAiStarterProperties.class)
 @ConditionalOnProperty(prefix = "candidai.starter", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CandidAiCommonAutoConfiguration {
 
+    // Backs off automatically if the host application registers its own CommonResponseMetadataFilter bean.
     @Bean
     @ConditionalOnMissingBean
     public CommonResponseMetadataFilter commonResponseMetadataFilter(CandidAiStarterProperties properties) {

@@ -29,6 +29,7 @@ public class StaticResourcesConfiguration implements WebMvcConfigurer {
                 .addResourceLocations("classpath:/static/css/")
                 .setCacheControl(CacheControl.maxAge(CACHE_DAYS, TimeUnit.DAYS).cachePublic())
                 .resourceChain(true)
+                // EncodedResourceResolver must precede VersionResourceResolver to serve pre-gzipped assets.
                 .addResolver(new EncodedResourceResolver())
                 .addResolver(new VersionResourceResolver().addContentVersionStrategy("/**"));
 

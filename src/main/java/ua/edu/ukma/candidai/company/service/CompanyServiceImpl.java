@@ -32,6 +32,7 @@ public class CompanyServiceImpl implements CompanyService {
     private final VacancyApi vacancyApi;
 
     @Override
+    // Evict all list cache entries because the new company may match any cached name filter.
     @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true)
     public CompanyResponse createCompany(CreateCompanyRequest request) {
         if (companyRepository.existsByNameIgnoreCase(request.name())) {
@@ -43,11 +44,13 @@ public class CompanyServiceImpl implements CompanyService {
         company.setCreatedAt(commonGenerator.now());
 
         Company saved = companyRepository.save(company);
+        // Newly created companies start with zero active vacancies, skipping an extra count query.
         return companyMapper.toResponse(saved, 0);
     }
 
     @Override
     @Transactional(readOnly = true)
+    // Cache full details including activeVacanciesCount; evicted by company and vacancy writes.
     @Cacheable(value = CacheConfig.COMPANIES_BY_ID_CACHE, key = "#id")
     public CompanyResponse getCompanyById(UUID id) {
         Company company = companyRepository.findById(id)
@@ -58,6 +61,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional(readOnly = true)
+    // Normalize filter keys (trimmed lowercase or 'ALL') so equivalent searches share cache entries.
     @Cacheable(
             value = CacheConfig.COMPANIES_LIST_CACHE,
             key = "#name == null ? 'ALL' : #name.trim().toLowerCase()"
@@ -76,6 +80,7 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    // Evict both the single-company cache and all list caches since name or summary may change.
     @Caching(evict = {
             @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, key = "#id"),
             @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true)
@@ -84,6 +89,7 @@ public class CompanyServiceImpl implements CompanyService {
         Company company = companyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Company", id));
 
+        // Re-check name uniqueness only when the name actually changes (case-insensitively).
         if (!company.getName().equalsIgnoreCase(request.name())
                 && companyRepository.existsByNameIgnoreCase(request.name())) {
             throw new DuplicateResourceException("Company with name '" + request.name() + "' already exists");
@@ -96,6 +102,7 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    // Evict both the single-company cache and all list caches upon deletion.
     @Caching(evict = {
             @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, key = "#id"),
             @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true)

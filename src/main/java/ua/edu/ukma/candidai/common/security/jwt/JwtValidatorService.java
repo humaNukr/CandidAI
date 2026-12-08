@@ -56,6 +56,7 @@ public class JwtValidatorService {
         }
         try {
             Claims claims = extractAllClaims(token);
+            // Email usernames are compared case-insensitively to match identity lookup semantics.
             return userDetails.getUsername().equalsIgnoreCase(claims.getSubject())
                     && isNotExpired(claims);
         } catch (JwtException | IllegalArgumentException ex) {
@@ -65,6 +66,7 @@ public class JwtValidatorService {
 
     private boolean isNotExpired(Claims claims) {
         Date expiration = claims.getExpiration();
+        // Use CommonGenerator clock so token expiration checks stay deterministic in tests.
         return expiration != null && expiration.toInstant().isAfter(commonGenerator.now());
     }
 }

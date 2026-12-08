@@ -83,11 +83,13 @@ public class AssessmentController {
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
     @PostMapping(value = "/assessments/analyze-document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public DocumentAnalysisResult analyzeDocument(
+            // @ValidImageFile checks size <= 10MB, magic bytes, and MIME consistency before service call.
             @RequestParam("file") @ValidImageFile MultipartFile file,
             @RequestParam(value = "applicationId", required = false) UUID applicationId,
             @RequestParam(value = "vacancyId", required = false) UUID vacancyId,
             @RequestParam(value = "context", required = false) String context
     ) {
+        // Optional applicationId/vacancyId link standalone or application-scoped vision analyses.
         return documentVisionAnalysisService.analyzeDocument(file, applicationId, vacancyId, context);
     }
 

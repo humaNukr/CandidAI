@@ -187,6 +187,7 @@ public final class RecruitmentWebTestResources {
             List<ApplicationStatus> availableStatuses,
             ApplicationStatus defaultTargetStatus,
             String defaultInterviewerName) {
+        // Mirror ApplicationReviewMapper defaults and status-gating flags for recursive view assertions
         return new ApplicationReviewView(
                 app,
                 vacancy,
@@ -209,6 +210,7 @@ public final class RecruitmentWebTestResources {
     }
 
     public static SubmitInterviewFeedbackForm aFeedbackForm() {
+        // Deliberately pad whitespace to verify ApplicationReviewMapper#trimToNull normalization
         return new SubmitInterviewFeedbackForm(
                 "  " + REVIEWER_NAME + "  ",
                 4,

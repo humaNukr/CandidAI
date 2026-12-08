@@ -20,6 +20,7 @@ public class PasswordEncoderConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
+        // OWASP-aligned Argon2id configuration (16 MiB memory, 3 iterations) for brute-force resistance.
         Argon2PasswordEncoder argon2PasswordEncoder = new Argon2PasswordEncoder(
                 SALT_LENGTH_BYTES,
                 HASH_LENGTH_BYTES,
@@ -31,7 +32,9 @@ public class PasswordEncoderConfig {
         Map<String, PasswordEncoder> encoders = new HashMap<>();
         encoders.put("argon2", argon2PasswordEncoder);
 
+        // DelegatingPasswordEncoder prefixes hashes with "{argon2}" so future algorithm upgrades remain non-breaking.
         DelegatingPasswordEncoder delegatingPasswordEncoder = new DelegatingPasswordEncoder("argon2", encoders);
+        // Fallback matcher handles unprefixed Argon2 hashes if any exist without an algorithm ID prefix.
         delegatingPasswordEncoder.setDefaultPasswordEncoderForMatches(argon2PasswordEncoder);
 
         return delegatingPasswordEncoder;

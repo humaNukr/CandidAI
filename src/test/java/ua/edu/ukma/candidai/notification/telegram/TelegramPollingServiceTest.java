@@ -59,6 +59,7 @@ class TelegramPollingServiceTest {
         verify(commandHandler).handleMessage(SECOND_TELEGRAM_CHAT_ID, TELEGRAM_START_SECOND_COMMAND);
 
         pollingService.pollUpdates();
+        // Second poll must pass update_id + 1 so processed Telegram updates are acknowledged.
         verify(botClient).getUpdates(NEXT_UPDATE_OFFSET);
     }
 

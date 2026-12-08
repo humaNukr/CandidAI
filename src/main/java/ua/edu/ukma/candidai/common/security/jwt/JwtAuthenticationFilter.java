@@ -37,6 +37,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
 
+        // Skip JWT validation when Bearer header is absent so public endpoints and anonymous rules apply.
         if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
             filterChain.doFilter(request, response);
             return;
@@ -58,10 +59,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             );
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
+                    // Populate a fresh SecurityContext instance to avoid race conditions across threads.
                     SecurityContext context = SecurityContextHolder.createEmptyContext();
                     context.setAuthentication(authToken);
                     SecurityContextHolder.setContext(context);
                 } else {
+                    // Explicitly fail fast via ProblemDetail entry point rather than leaving request anonymous.
                     SecurityContextHolder.clearContext();
                     authenticationEntryPoint.commence(
                             request, response, new BadCredentialsException("Недійсний або прострочений JWT токен")

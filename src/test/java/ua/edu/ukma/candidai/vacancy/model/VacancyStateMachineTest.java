@@ -69,6 +69,7 @@ class VacancyStateMachineTest {
                 .isEqualTo(expected);
     }
 
+    // Invariant: publishedAt remains null while DRAFT and is stamped on first transition to OPEN.
     @Test
     @DisplayName("updateStatus from DRAFT to OPEN should set publishedAt and updatedAt")
     void givenDraftVacancy_updateStatusToOpen_shouldSetPublishedAtAndUpdatedAt() {
@@ -106,6 +107,7 @@ class VacancyStateMachineTest {
         assertThat(vacancy.getCompanyId()).isEqualTo(DEFAULT_COMPANY_ID);
     }
 
+    // Invariant: omitting initial status defaults to OPEN and immediately stamps publishedAt.
     @Test
     @DisplayName("create with null status should default to OPEN and set publishedAt to now")
     void givenNullStatus_create_shouldDefaultToOpen() {

@@ -77,6 +77,7 @@ class ApiE2EIT {
 
     @Test
     void fullRecruitmentCycle_recruiterCreatesVacancy_candidateApplies_recruiterReadsApplication() {
+        // Full live-HTTP journey: recruiter creates vacancy, candidate applies, and recruiter reads it back.
         String recruiterToken = login(RECRUITER_EMAIL, RECRUITER_PASS);
         UUID recruiterId = getUserIdByEmail(RECRUITER_EMAIL);
 
@@ -154,6 +155,7 @@ class ApiE2EIT {
 
         CreateVacancyRequest vacancyRequest = buildVacancyRequest(candidateId, "Unauthorized Vacancy");
 
+        // Security handler returns RFC 9457 ProblemDetail (not HTML) when CANDIDATE tries to post a vacancy.
         client.post().uri(VACANCIES_URL)
                 .headers(h -> h.setBearerAuth(candidateToken))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -168,6 +170,7 @@ class ApiE2EIT {
         UUID randomId = UUID.randomUUID();
         CreateVacancyRequest vacancyRequest = buildVacancyRequest(randomId, "Anonymous Vacancy");
 
+        // Missing bearer token must yield 401 with an RFC 9457 ProblemDetail payload.
         client.post().uri(VACANCIES_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(vacancyRequest)
@@ -212,6 +215,7 @@ class ApiE2EIT {
                 .exchange()
                 .expectStatus().isCreated();
 
+        // Second application by the same candidate for the same vacancy triggers the 409 duplicate guard.
         client.post().uri(APPLICATIONS_URL)
                 .headers(h -> h.setBearerAuth(candidateToken))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -250,6 +254,7 @@ class ApiE2EIT {
                 .exchange()
                 .expectStatus().isNoContent();
 
+        // Vacancy deletion is ADMIN-only and performs a soft delete (deleted = true) rather than removing the row.
         Boolean isDeleted = jdbcClient.sql("SELECT deleted FROM vacancies WHERE id = :id")
                 .param("id", vacancy.id())
                 .query(Boolean.class)
@@ -262,6 +267,7 @@ class ApiE2EIT {
         String recruiterToken = login(RECRUITER_EMAIL, RECRUITER_PASS);
         UUID recruiterId = getUserIdByEmail(RECRUITER_EMAIL);
 
+        // Embedded Tomcat must honor X-Forwarded-* proxy headers to rewrite Location to HTTPS without internal port.
         var exchangeResult = client.post().uri(VACANCIES_URL)
                 .headers(h -> {
                     h.setBearerAuth(recruiterToken);

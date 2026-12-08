@@ -14,6 +14,7 @@ public enum ApplicationStatus {
     HIRED,
     REJECTED;
 
+    // Linear recruitment pipeline; REJECTED is reachable from any active stage, HIRED/REJECTED are terminal
     private static final Map<ApplicationStatus, Set<ApplicationStatus>> VALID_TRANSITIONS
             = new EnumMap<>(ApplicationStatus.class);
 
@@ -27,6 +28,7 @@ public enum ApplicationStatus {
     }
 
     public boolean canTransitionTo(ApplicationStatus target) {
+        // Treat null target as invalid rather than throwing NPE during form/validator checks
         if (target == null) {
             return false;
         }

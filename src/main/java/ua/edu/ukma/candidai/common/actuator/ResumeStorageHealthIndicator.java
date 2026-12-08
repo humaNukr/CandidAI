@@ -18,6 +18,7 @@ public class ResumeStorageHealthIndicator implements HealthIndicator {
 
     @Override
     public Health health() {
+        // Normalize path once so health checks evaluate the exact directory used by LocalFileStorageService.
         Path storagePath = Paths.get(storageProperties.uploadDir()).toAbsolutePath().normalize();
         if (!Files.exists(storagePath)) {
             return buildDownHealth(storagePath, "Storage directory does not exist");

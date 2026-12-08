@@ -17,6 +17,7 @@ public class EmailTemplateRenderer {
 
     public String render(String recipientName, String subject, String body) {
         Context context = new Context();
+        // Fall back to a generic greeting name so email templates never render blank or "null".
         String name = (recipientName != null && !recipientName.isBlank())
                 ? recipientName
                 : properties.mail().defaultRecipientName();

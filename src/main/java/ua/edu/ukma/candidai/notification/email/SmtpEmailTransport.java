@@ -21,6 +21,7 @@ public class SmtpEmailTransport implements EmailTransport {
 
     @Autowired
     public SmtpEmailTransport(
+            // Optional injection lets the app start in dev/test profiles without an SMTP bean.
             @Autowired(required = false) JavaMailSender mailSender,
             NotificationProperties properties
     ) {
@@ -30,12 +31,14 @@ public class SmtpEmailTransport implements EmailTransport {
 
     @Override
     public void sendEmail(String to, String subject, String htmlContent) {
+        // Simulate delivery in logs when mail is disabled so local dev needs no SMTP server.
         if (!properties.mail().enabled()) {
             log.info("[EMAIL-DEV] Mail is disabled (notification.mail.enabled=false). "
                     + "Simulated email to: {} | Subject: {}", to, subject);
             return;
         }
 
+        // Skip silently instead of crashing when mail is enabled without a configured JavaMailSender.
         if (mailSender == null) {
             log.warn("JavaMailSender is not configured. Email to {} could not be sent.", to);
             return;
@@ -54,6 +57,7 @@ public class SmtpEmailTransport implements EmailTransport {
             mailSender.send(mimeMessage);
             log.debug("Sent MIME email to {}", to);
         } catch (MessagingException e) {
+            // Translate checked MessagingException to unchecked MailSendException for uniform dispatcher handling.
             throw new MailSendException("Failed to construct or send email to " + to, e);
         }
     }

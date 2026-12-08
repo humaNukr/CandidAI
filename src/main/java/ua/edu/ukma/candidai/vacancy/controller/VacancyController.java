@@ -50,6 +50,7 @@ public class VacancyController {
             @ApiResponse(responseCode = "400", description = "Validation error",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
+    // Only recruiters and admins can publish vacancies; candidates have read-only access.
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
     @PostMapping
     public ResponseEntity<VacancyResponse> createVacancy(@RequestBody @Valid CreateVacancyRequest request) {
@@ -106,6 +107,7 @@ public class VacancyController {
             @ApiResponse(responseCode = "404", description = "Vacancy not found",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
+    // Deletion is restricted to ADMIN to prevent recruiters from removing shared audit history.
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteVacancy(@PathVariable UUID id) {

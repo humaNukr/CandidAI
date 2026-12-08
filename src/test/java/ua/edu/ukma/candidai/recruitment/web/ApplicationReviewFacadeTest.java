@@ -42,6 +42,7 @@ class ApplicationReviewFacadeTest {
     @Mock
     private UserApi userApi;
 
+    // Spy real MapStruct mapper so trimToNull and UI capability flags are verified alongside orchestration
     @Spy
     private ApplicationReviewMapper reviewMapper = Mappers.getMapper(ApplicationReviewMapper.class);
 

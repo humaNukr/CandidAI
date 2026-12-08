@@ -146,6 +146,7 @@ class WebSecurityTest {
                 .andExpect(status().isUnprocessableEntity());
     }
 
+    // Verifies /vacancies/*/apply matches CANDIDATE rule rather than broader /vacancies/** rules.
     @Test
     @DisplayName("POST /vacancies/*/apply allows candidate role with CSRF")
     void postVacanciesApply_whenCandidateWithCsrf_shouldNotBeForbiddenByRecruiterRule() throws Exception {

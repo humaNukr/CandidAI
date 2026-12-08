@@ -14,6 +14,7 @@ public class AuditLogPersistenceService {
 
     private final AuditLogRepository auditLogRepository;
 
+    // REQUIRES_NEW isolates audit commits so failure records survive outer business rollbacks.
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public AuditLogEntity saveAuditLog(AuditLogRecord record) {
         AuditLogEntity entity = record.toEntity();

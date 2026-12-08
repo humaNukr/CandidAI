@@ -73,6 +73,7 @@ public class AuthController {
         );
 
         Authentication authResult = authenticationManager.authenticate(authRequest);
+        // Populate SecurityContextHolder so BusinessAuditAspect resolves the authenticated user in finally.
         SecurityContextHolder.getContext().setAuthentication(authResult);
         UserDetails userDetails = (UserDetails) authResult.getPrincipal();
 

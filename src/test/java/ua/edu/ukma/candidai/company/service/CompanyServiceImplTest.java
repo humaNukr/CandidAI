@@ -161,6 +161,7 @@ class CompanyServiceImplTest {
         verify(companyMapper).updateEntityFromRequest(request, company);
     }
 
+    // Invariant: keeping the same name must bypass the repository duplicate-name check.
     @Test
     @DisplayName("updateCompany should update company without checking duplicate name when name is unchanged")
     void givenSameName_updateCompany_shouldNotCheckDuplicateAndReturnResponse() {

@@ -34,6 +34,7 @@ public class BatchJobWebController {
     @GetMapping
     public String batchDashboard(@RequestParam(required = false) Long executionId, Model model) {
         model.addAttribute("statuses", ApplicationStatus.values());
+        // Skip execution lookup when executionId is omitted or non-positive (initial dashboard visit)
         if (executionId != null && executionId > 0) {
             model.addAttribute("execution", batchJobService.getExecution(executionId));
         }
@@ -56,6 +57,7 @@ public class BatchJobWebController {
         return REDIRECT_BATCH + "?executionId=" + execution.executionId();
     }
 
+    // Surface BatchJobService launch failures as flash banners rather than generic 500 error pages
     @ExceptionHandler(IllegalStateException.class)
     public String handleJobExecutionError(IllegalStateException ex, RedirectAttributes redirectAttributes) {
         log.warn("Failed to launch batch job: {}", ex.getMessage());

@@ -32,6 +32,7 @@ public class ActuatorEnvSanitizingConfiguration {
         if (key == null || key.isBlank()) {
             return false;
         }
+        // Normalize underscores to hyphens so env vars (e.g. API_KEY) match kebab-case markers.
         String normalizedKey = key.toLowerCase(Locale.ROOT).replace('_', '-');
         return SENSITIVE_KEY_MARKERS.stream().anyMatch(normalizedKey::contains);
     }

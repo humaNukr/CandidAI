@@ -54,6 +54,7 @@ class AuditPersistenceIntegrationTest {
     @Test
     @DisplayName("saveAuditLog - should commit in REQUIRES_NEW transaction when outer transaction rolls back")
     void givenOuterTransactionRollback_saveAuditLog_shouldKeepAuditRecordCommittedWhileRollingBackBusinessData() {
+        // Simulate outer transaction rollback after REQUIRES_NEW audit save to verify transaction isolation.
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         CreateVacancyRequest vacancyRequest = aValidCreateVacancyRequest();
 

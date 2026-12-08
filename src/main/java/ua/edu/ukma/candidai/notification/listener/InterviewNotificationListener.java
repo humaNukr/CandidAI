@@ -15,6 +15,7 @@ public class InterviewNotificationListener {
 
     private final NotificationDispatcher dispatcher;
 
+    // Runs asynchronously after commit; skips notification if no interviewer has been assigned yet.
     @ApplicationModuleListener
     public void on(InterviewReminderEvent event) {
         String subject = "Upcoming Interview Reminder: " + event.type();
@@ -28,6 +29,7 @@ public class InterviewNotificationListener {
         }
     }
 
+    // Guarded for unassigned interviews so scheduling events without an interviewer do not fail.
     @ApplicationModuleListener
     public void on(InterviewScheduledEvent event) {
         String subject = "Interview Scheduled: " + event.type();

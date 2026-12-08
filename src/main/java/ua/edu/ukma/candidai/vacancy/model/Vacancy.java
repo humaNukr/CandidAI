@@ -37,6 +37,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class Vacancy {
 
+    // Fallback company UUID used when a vacancy is created without an explicit companyId.
     private static final UUID DEFAULT_COMPANY_ID = UUID.fromString("c0000000-0000-0000-0000-000000000003");
 
     @Id
@@ -109,6 +110,7 @@ public class Vacancy {
     }
 
     public static Vacancy create(CreateVacancyRequest request, UUID id, Instant now, List<Skill> skills) {
+        // Default omitted initial status to OPEN and stamp publishedAt only when immediately published.
         VacancyStatus initialStatus = request.status() != null ? request.status() : VacancyStatus.OPEN;
         if (!initialStatus.isInitial()) {
             throw new InvalidStateTransitionException(
@@ -150,6 +152,7 @@ public class Vacancy {
             if (this.skills == null) {
                 this.skills = new ArrayList<>();
             }
+            // Guard against duplicates in the JPA join list when adding skills incrementally.
             if (!this.skills.contains(skill)) {
                 this.skills.add(skill);
             }
@@ -177,6 +180,7 @@ public class Vacancy {
                     "Cannot transition vacancy status from " + this.status + " to " + status
             );
         }
+        // Record publishedAt only on the first transition from DRAFT to OPEN, not on PAUSED -> OPEN.
         if (this.status == VacancyStatus.DRAFT && status == VacancyStatus.OPEN) {
             this.publishedAt = updatedAt;
         }
@@ -185,6 +189,7 @@ public class Vacancy {
     }
 
     public void softDelete(Instant deletedAt) {
+        // Soft delete preserves historical applications and audit references instead of removing the row.
         this.deleted = true;
         this.deletedAt = deletedAt;
         this.updatedAt = deletedAt;

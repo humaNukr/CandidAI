@@ -14,6 +14,7 @@ public class CacheConfig {
     public static final String COMPANIES_BY_ID_CACHE = "companiesById";
     public static final String COMPANIES_LIST_CACHE = "companiesList";
 
+    // Restrict cache names explicitly so typos in @Cacheable fail fast instead of creating ad-hoc caches.
     @Bean
     public CacheManager cacheManager() {
         return new ConcurrentMapCacheManager(

@@ -48,6 +48,7 @@ public class LocalFileStorageService implements FileStorageService {
             throw new IllegalArgumentException("Invalid file path sequence: " + originalFileName);
         }
 
+        // Prefix with a random UUID so uploads with identical client filenames never overwrite each other.
         String storedFileName = UUID.randomUUID() + "_" + originalFileName;
 
         try {
@@ -76,6 +77,7 @@ public class LocalFileStorageService implements FileStorageService {
 
     @Override
     public Path getFilePath(String fileName) {
+        // Normalize before prefix check to defeat encoded or relative ".." path-traversal attempts.
         Path filePath = this.storageLocation.resolve(fileName).normalize();
         if (!filePath.startsWith(this.storageLocation)) {
             throw new SecurityException("Access denied: path traversal attempt");

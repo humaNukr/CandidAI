@@ -28,6 +28,7 @@ import java.util.UUID;
 @Table(name = "users")
 @Getter
 @Setter
+// Exclude passwordHash from logs and use ID-only equality to stay safe across JPA proxy states.
 @ToString(exclude = "passwordHash")
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @Builder
@@ -60,6 +61,7 @@ public class User implements UserDetails, AuditPrincipal {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
+        // Prefix with "ROLE_" to match Spring Security's hasRole(...) evaluation convention.
         return role != null
                 ? List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))
                 : List.of();
@@ -72,6 +74,7 @@ public class User implements UserDetails, AuditPrincipal {
 
     @Override
     public String getUsername() {
+        // Email serves as the unique login principal across the application.
         return email;
     }
 

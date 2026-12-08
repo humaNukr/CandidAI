@@ -30,23 +30,27 @@ public class ImageFileValidator implements ConstraintValidator<ValidImageFile, M
         if (file == null || file.isEmpty()) {
             return failWithTemplate(context, "{assessment.validation.file.empty}");
         }
+        // Enforce size limit before reading file bytes into memory.
         if (file.getSize() > maxSizeBytes) {
             return failWithTemplate(context, "{assessment.validation.file.size}");
         }
 
         byte[] header;
         try (InputStream inputStream = file.getInputStream()) {
+            // Read only the magic-byte header rather than buffering the full upload.
             header = inputStream.readNBytes(ImageFormat.MAX_HEADER_BYTES);
         } catch (IOException ex) {
             return failWithTemplate(context, "{assessment.validation.file.unreadable}");
         }
 
         Optional<ImageFormat> detected = ImageFormat.detectFromBytes(header);
+        // Verify actual file signature against allowed formats to block disguised non-images.
         if (detected.isEmpty() || !allowedTypes.contains(detected.get().getMimeType())) {
             return failWithTemplate(context, "{assessment.validation.file.format}");
         }
 
         String rawContentType = file.getContentType();
+        // Allow missing or application/octet-stream Content-Type; fail if explicit header mismatches.
         if (!ImageFormat.isGenericOrUnspecifiedMimeType(rawContentType)) {
             Optional<ImageFormat> declared = ImageFormat.fromDeclaredMimeType(rawContentType);
             if (declared.isEmpty()) {
@@ -60,6 +64,7 @@ public class ImageFileValidator implements ConstraintValidator<ValidImageFile, M
     }
 
     private boolean failWithTemplate(ConstraintValidatorContext context, String messageTemplate) {
+        // Emit specific i18n message keys (empty, size, format, mismatch, unreadable) per failure.
         context.disableDefaultConstraintViolation();
         context.buildConstraintViolationWithTemplate(messageTemplate).addConstraintViolation();
         return false;

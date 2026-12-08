@@ -15,6 +15,7 @@ public class ApplicationExportScheduler {
 
     private final BatchJobService batchJobService;
 
+    // Opt-in daily export at 02:00 Kyiv time; ShedLock ensures only one node runs it per schedule window
     @Scheduled(cron = "${candidai.batch.export.cron:0 0 2 * * ?}", zone = "Europe/Kyiv")
     @SchedulerLock(name = "ApplicationExportBatchJob", lockAtLeastFor = "PT1M", lockAtMostFor = "PT10M")
     public void runScheduledExport() {

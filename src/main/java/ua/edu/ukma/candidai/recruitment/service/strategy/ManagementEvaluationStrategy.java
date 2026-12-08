@@ -37,6 +37,7 @@ public class ManagementEvaluationStrategy implements CandidateEvaluationStrategy
                 .count();
         long rejectVotes = feedbacks.size() - hireVotes;
 
+        // Management requires a strict majority of HIRE votes (ties reject) plus minimum score 3.5
         boolean majorityHire = hireVotes > rejectVotes;
 
         InterviewDecision decision = (average >= MIN_MANAGEMENT_SCORE && majorityHire)

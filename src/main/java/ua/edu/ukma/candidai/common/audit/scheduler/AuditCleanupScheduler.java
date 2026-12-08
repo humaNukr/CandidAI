@@ -23,6 +23,7 @@ public class AuditCleanupScheduler {
     @Value("${candidai.audit.retention-days}")
     private int retentionDays;
 
+    // Kyiv timezone aligns nightly purge with local off-peak hours; ShedLock prevents duplicate runs.
     @Scheduled(cron = "0 0 3 * * ?", zone = "Europe/Kyiv")
     @SchedulerLock(name = "AuditCleanupJob", lockAtLeastFor = "PT1M", lockAtMostFor = "PT15M")
     @Transactional

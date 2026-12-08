@@ -4,6 +4,7 @@ import org.springframework.security.core.context.SecurityContext;
 
 import java.util.concurrent.Callable;
 
+// Propagates SecurityContext across structured/virtual threads via ScopedValue without ThreadLocal leaks.
 public final class SecurityScopeRunner {
 
     public static final ScopedValue<SecurityContext> SECURITY_CONTEXT = ScopedValue.newInstance();

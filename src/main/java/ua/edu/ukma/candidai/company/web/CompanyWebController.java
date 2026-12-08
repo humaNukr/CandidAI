@@ -39,6 +39,7 @@ public class CompanyWebController {
     @PreAuthorize("isAuthenticated()")
     public String listCompanies(@RequestParam(required = false) String name, Model model) {
         populateCompaniesModel(model, name);
+        // Preserve an existing flash form attribute (e.g. after redirect) instead of overwriting.
         if (!model.containsAttribute("companyForm")) {
             model.addAttribute("companyForm", new CreateCompanyRequest("", "", "", ""));
         }
@@ -46,6 +47,7 @@ public class CompanyWebController {
     }
 
     @PostMapping
+    // Web UI allows both ADMIN and RECRUITER to create companies, unlike the ADMIN-only REST endpoint.
     @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
     public String createCompany(
             @Valid @ModelAttribute("companyForm") CreateCompanyRequest companyForm,
@@ -54,6 +56,7 @@ public class CompanyWebController {
             Model model,
             Locale locale) {
         if (bindingResult.hasErrors()) {
+            // Re-populate the companies table before re-rendering the combined list-and-create page.
             populateCompaniesModel(model, null);
             return VIEW_LIST;
         }
@@ -62,6 +65,7 @@ public class CompanyWebController {
         return redirectSuccess(redirectAttributes, "company.msg.created", "Company created successfully.", locale);
     }
 
+    // Convert duplicate name conflict into a flash error and redirect to keep the list page clean.
     @ExceptionHandler(DuplicateResourceException.class)
     public String handleDuplicateCompany(DuplicateResourceException ex, RedirectAttributes redirectAttributes) {
         log.warn("Duplicate company submission: {}", ex.getMessage());

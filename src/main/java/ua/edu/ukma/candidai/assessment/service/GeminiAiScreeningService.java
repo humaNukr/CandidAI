@@ -53,6 +53,7 @@ public class GeminiAiScreeningService implements AiScreeningService {
         try {
             log.info("Sending screening request via Spring AI ChatClient for application: {}", applicationId);
 
+            // Validate structured LLM output via Bean Validation before mapping to domain result.
             ScreeningEvaluationPayload payload = aiPayloadValidator.validateOrThrow(
                     screeningChatClient.prompt()
                             .user(userSpec -> userSpec
@@ -81,6 +82,7 @@ public class GeminiAiScreeningService implements AiScreeningService {
                     payload.suggestedQuestions(),
                     commonGenerator.now()
             );
+        // Degrade gracefully to FAILED result instead of aborting async screening or HTTP retries.
         } catch (Exception ex) {
             String error = "AI screening call failed: " + ex.getMessage();
             log.error(error, ex);
@@ -93,6 +95,7 @@ public class GeminiAiScreeningService implements AiScreeningService {
     }
 
     private String formatSkills(List<String> skills) {
+        // Format null skills as "[]" so prompt template stays valid without missing-key errors.
         return skills != null ? skills.toString() : "[]";
     }
 

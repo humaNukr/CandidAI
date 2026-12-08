@@ -51,6 +51,7 @@ class ShedLockStaleApplicationsIntegrationTest {
 
     @BeforeEach
     void setUpTestData() {
+        // Clear ShedLock's in-memory table-existence/lock cache and DB row so lock state is deterministic
         if (lockProvider instanceof StorageBasedLockProvider storageBasedLockProvider) {
             storageBasedLockProvider.clearCache();
         }
@@ -71,6 +72,7 @@ class ShedLockStaleApplicationsIntegrationTest {
                 .build();
         vacancyRepository.saveAndFlush(vacancy);
 
+        // Backdate updatedAt 45 days to exceed the 30-day inactivity threshold
         applicationId = UUID.randomUUID();
         Application application = Application.builder()
                 .id(applicationId)
@@ -111,6 +113,7 @@ class ShedLockStaleApplicationsIntegrationTest {
     @Test
     @DisplayName("archiveStaleApplications - should skip execution when ShedLock is held by another node")
     void archiveStaleApplications_WhenLockedByAnotherNode_ShouldSkipExecution() {
+        // Simulate an active cluster lock held by another node until 10 minutes in the future
         Instant now = Instant.now();
         jdbcTemplate.update(
                 "INSERT INTO shedlock (name, lock_until, locked_at, locked_by) VALUES (?, ?, ?, ?)",

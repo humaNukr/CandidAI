@@ -58,6 +58,7 @@ public class DocumentVisionAnalysisService {
             String additionalContext
     ) {
         try {
+            // Re-verify magic bytes and MIME type at service boundary, not just controller validation.
             ImageFormat imageFormat = ImageFormat.resolve(file);
             return analyzeDocument(
                     new ByteArrayResource(file.getBytes()),
@@ -67,6 +68,7 @@ public class DocumentVisionAnalysisService {
                     vacancyId,
                     additionalContext
             );
+        // Wrap IOException as UncheckedIOException so web controllers can map unreadable uploads uniformly.
         } catch (IOException ex) {
             throw new UncheckedIOException("Failed to read uploaded image file", ex);
         }
@@ -95,6 +97,7 @@ public class DocumentVisionAnalysisService {
             throw new IllegalArgumentException("Document MIME type must not be null");
         }
 
+        // Sanitize blank or overly long names to fit the 255-char DB column and keep prompts readable.
         String effectiveFileName = normalizeFileName(fileName);
         String effectiveContext = (additionalContext != null && !additionalContext.isBlank())
                 ? additionalContext.trim()
@@ -112,11 +115,13 @@ public class DocumentVisionAnalysisService {
                                     .text(VISION_PROMPT_TEMPLATE)
                                     .param("fileName", effectiveFileName)
                                     .param("additionalContext", effectiveContext)
+                                    // Attach image bytes alongside prompt text for multimodal Gemini vision inspection.
                                     .media(mimeType, resource))
                             .call()
                             .entity(DocumentAnalysisPayload.class)
             );
 
+            // Normalize trimmed text and force fallback=false regardless of raw model output.
             DocumentAnalysisPayload completedPayload = rawPayload.asCompleted();
             long processingTimeMs = elapsedMillis(startNanos);
 
@@ -134,10 +139,12 @@ public class DocumentVisionAnalysisService {
                     .contentType(normalizedContentType)
                     .status(AiAnalysisStatus.COMPLETED)
                     .matchingScore(completedPayload.matchingScore())
+                    // Enforce passing threshold (>= 60) server-side instead of trusting an LLM boolean.
                     .passed(completedPayload.matchingScore() >= PASSING_SCORE_THRESHOLD)
                     .summary(completedPayload.summary())
                     .category(completedPayload.documentCategory())
                     .recommendation(completedPayload.recommendation())
+                    // Vision analyses store extracted skills in extractedHighlights; resume lists stay empty.
                     .strengths(List.of())
                     .weaknesses(List.of())
                     .suggestedQuestions(List.of())
@@ -148,6 +155,7 @@ public class DocumentVisionAnalysisService {
 
             AiAnalysisRecord saved = aiAnalysisRecordRepository.save(record);
             return DocumentAnalysisResult.fromRecord(saved, completedPayload);
+        // Persist a deterministic FALLBACK record on any AI/validation error to preserve audit history.
         } catch (Exception ex) {
             long processingTimeMs = elapsedMillis(startNanos);
             String errorMessage = toSafeErrorMessage(ex);
@@ -192,6 +200,7 @@ public class DocumentVisionAnalysisService {
     }
 
     private String toSafeErrorMessage(Exception ex) {
+        // Expose validation messages (IllegalStateException) but hide raw exception internals.
         if (ex instanceof IllegalStateException) {
             return "AI document vision analysis failed: " + ex.getMessage();
         }

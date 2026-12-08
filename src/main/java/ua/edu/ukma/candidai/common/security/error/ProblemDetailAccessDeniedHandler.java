@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
+// Writes RFC 9457 ProblemDetail directly because filter-chain 403 errors bypass @RestControllerAdvice.
 @Component
 @RequiredArgsConstructor
 public class ProblemDetailAccessDeniedHandler implements AccessDeniedHandler {
@@ -36,6 +37,7 @@ public class ProblemDetailAccessDeniedHandler implements AccessDeniedHandler {
         problemDetail.setProperty("timestamp", commonGenerator.now().toString());
         problemDetail.setProperty("path", request.getRequestURI());
 
+        // Correlate security rejections with request logs via TraceIdFilter's MDC entry.
         String traceId = MDC.get("traceId");
         if (traceId != null && !traceId.isBlank()) {
             problemDetail.setProperty("traceId", traceId);

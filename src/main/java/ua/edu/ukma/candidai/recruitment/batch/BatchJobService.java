@@ -44,6 +44,7 @@ public class BatchJobService {
     }
 
     private BatchJobExecutionResponse startExportJob(ApplicationStatus status, String filePrefix) {
+        // Include unique requestedAt timestamp so Spring Batch creates a new JobInstance per launch
         long requestedAt = commonGenerator.now().toEpochMilli();
         String outputFile = filePrefix + requestedAt + ".csv";
         JobParametersBuilder paramsBuilder = new JobParametersBuilder()
@@ -57,6 +58,7 @@ public class BatchJobService {
             JobExecution execution = jobOperator.start(applicationExportJob, jobParameters);
             return BatchJobExecutionResponse.from(execution);
         } catch (JobExecutionException ex) {
+            // Translate checked Spring Batch exceptions into IllegalStateException for uniform MVC/API handling
             throw new IllegalStateException("Failed to launch application export job: " + ex.getMessage(), ex);
         }
     }

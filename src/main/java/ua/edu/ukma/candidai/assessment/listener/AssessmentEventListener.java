@@ -14,12 +14,14 @@ public class AssessmentEventListener {
 
     private final AssessmentService assessmentService;
 
+    // Runs asynchronously after the recruitment transaction commits (Spring Modulith event).
     @ApplicationModuleListener
     public void onApplicationSubmitted(ApplicationSubmittedEvent event) {
         log.info("Async event received: Application {} submitted for vacancy {}. Running screening.",
                 event.applicationId(), event.vacancyId());
         try {
             assessmentService.executeScreening(event.applicationId());
+        // Log and swallow so Modulith does not endlessly retry unrecoverable screening errors.
         } catch (Exception ex) {
             log.error("Failed to execute screening for application {}: {}",
                     event.applicationId(), ex.getMessage(), ex);

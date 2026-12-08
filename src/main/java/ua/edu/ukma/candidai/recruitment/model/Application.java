@@ -74,6 +74,7 @@ public class Application {
     private List<InterviewFeedback> feedbacks = new ArrayList<>();
 
     public void addFeedback(InterviewFeedback feedback) {
+        // Keep bidirectional JPA link in sync so orphanRemoval and cascade persist work reliably
         if (this.feedbacks == null) {
             this.feedbacks = new ArrayList<>();
         }
@@ -82,6 +83,7 @@ public class Application {
     }
 
     public void removeFeedback(InterviewFeedback feedback) {
+        // Clear parent reference so JPA orphanRemoval deletes the detached feedback row
         if (this.feedbacks != null) {
             this.feedbacks.remove(feedback);
             feedback.setApplication(null);
@@ -104,6 +106,7 @@ public class Application {
     }
 
     public void updateCandidateDetails(String phone, String resumeUrl, Instant now) {
+        // Candidates may edit contact/resume details only before screening begins
         if (this.status != ApplicationStatus.APPLIED) {
             throw new InvalidStateTransitionException(
                     "Cannot update application in status " + this.status
@@ -116,6 +119,7 @@ public class Application {
     }
 
     public void updateStatus(ApplicationStatus newStatus, String comment, Instant now) {
+        // Enforce allowed pipeline transitions at the entity boundary
         if (!this.status.canTransitionTo(newStatus)) {
             throw new InvalidStateTransitionException(
                     "Invalid status transition from " + this.status + " to " + newStatus

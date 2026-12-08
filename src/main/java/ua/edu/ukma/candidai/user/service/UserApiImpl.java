@@ -13,6 +13,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+// Package-private implementation of the module's public UserApi boundary for cross-module calls.
 class UserApiImpl implements UserApi {
 
     private final UserRepository userRepository;

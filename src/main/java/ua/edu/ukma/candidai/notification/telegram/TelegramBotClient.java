@@ -21,6 +21,7 @@ public class TelegramBotClient {
         if (!properties.telegram().enabled()) {
             return null;
         }
+        // Uses short polling (timeout=0) since @Scheduled controls the poll cadence.
         return restClient.get()
                 .uri(buildBotUrl("getUpdates?offset=" + offset + "&timeout=0"))
                 .retrieve()
@@ -28,6 +29,7 @@ public class TelegramBotClient {
     }
 
     public void sendMessage(String chatId, String text, String parseMode) {
+        // Log a simulated send in dev/test when Telegram integration is disabled.
         if (!properties.telegram().enabled()) {
             log.info("[TELEGRAM-DEV] Telegram bot is disabled (notification.telegram.enabled=false). "
                     + "Simulated message to chat {}: {}", chatId, text);
@@ -49,6 +51,7 @@ public class TelegramBotClient {
     }
 
     private String buildBotUrl(String path) {
+        // Strip trailing slashes so configured base URLs never produce double-slash API paths.
         String apiUrl = properties.telegram().apiUrl().replaceAll("/+$", "");
         return apiUrl + "/bot" + properties.telegram().botToken() + "/" + path;
     }

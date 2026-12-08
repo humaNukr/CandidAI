@@ -31,6 +31,7 @@ public class CandidateFunnelMetricsScheduler {
     private final CommonGenerator commonGenerator;
     private final AtomicReference<CandidateFunnelMetricsSnapshot> latestSnapshot = new AtomicReference<>();
 
+    // Intentionally unlocked: read-only aggregate computes an in-memory snapshot per node without DB writes
     @Scheduled(
             fixedDelayString = "${candidai.scheduler.funnel-metrics.fixed-delay-seconds:900}",
             initialDelayString = "${candidai.scheduler.funnel-metrics.initial-delay-seconds:900}",
@@ -42,6 +43,7 @@ public class CandidateFunnelMetricsScheduler {
         List<ApplicationStatusCount> statusCounts = funnelRepository.countApplicationsByStatus();
         Double averageMatchingScore = funnelRepository.findAverageMatchingScore();
 
+        // Pre-fill every status with 0L so stages absent from the GROUP BY query still appear in the snapshot
         Map<ApplicationStatus, Long> countsMap = new EnumMap<>(ApplicationStatus.class);
         for (ApplicationStatus status : ApplicationStatus.values()) {
             countsMap.put(status, 0L);

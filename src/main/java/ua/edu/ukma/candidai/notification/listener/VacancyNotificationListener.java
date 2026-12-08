@@ -14,6 +14,7 @@ public class VacancyNotificationListener {
 
     private final NotificationDispatcher dispatcher;
 
+    // Runs asynchronously after commit so notification failures remain isolated from vacancy persistence.
     @ApplicationModuleListener
     public void on(VacancyStatusChangedEvent event) {
         String subject = "Updated vacancy status: " + event.vacancyTitle();

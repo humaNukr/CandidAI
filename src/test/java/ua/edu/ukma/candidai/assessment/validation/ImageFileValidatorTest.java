@@ -38,6 +38,7 @@ class ImageFileValidatorTest {
                 .getAnnotation(ValidImageFile.class);
         validator = new ImageFileValidator();
         validator.initialize(annotation);
+        // Lenient stubbing is shared across valid (0 calls) and invalid (7 calls) test cases.
         lenient().when(context.buildConstraintViolationWithTemplate(anyString())).thenReturn(violationBuilder);
     }
 
@@ -45,12 +46,14 @@ class ImageFileValidatorTest {
     @DisplayName("isValid - should accept valid PNG, JPEG aliases, WEBP, and octet-stream with valid magic bytes")
     void givenValidImageFiles_isValid_shouldReturnTrue() {
         MockMultipartFile jpegWithParams = new MockMultipartFile(
+                // Whitespace, uppercase, and MIME parameters must normalize before alias lookup.
                 "file", "scan.jpg", " IMAGE/JPEG ; charset=UTF-8 ", SAMPLE_JPEG_BYTES
         );
         MockMultipartFile jpgAlias = new MockMultipartFile(
                 "file", "scan.jpg", "image/jpg", SAMPLE_JPEG_BYTES
         );
         MockMultipartFile octetStreamPng = new MockMultipartFile(
+                // Generic octet-stream defers entirely to magic-byte inspection.
                 "file", "cert.png", MediaType.APPLICATION_OCTET_STREAM_VALUE, SAMPLE_PNG_BYTES
         );
 

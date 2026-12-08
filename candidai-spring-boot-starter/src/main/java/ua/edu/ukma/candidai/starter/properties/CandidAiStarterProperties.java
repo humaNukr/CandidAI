@@ -11,6 +11,7 @@ import org.springframework.validation.annotation.Validated;
 public record CandidAiStarterProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("development") @NotBlank String environment,
+        // @DefaultValue on the nested record ensures non-null defaults when only top-level properties are set.
         @Valid @DefaultValue ResponseProperties response
 ) {
 

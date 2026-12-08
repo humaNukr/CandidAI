@@ -47,6 +47,7 @@ public class InterviewServiceImpl implements InterviewService {
 
         ApplicationDetails application = recruitmentApi.getApplication(request.applicationId());
 
+        // Interviews require a non-terminal application that has already reached SCREENING
         if (application.status() == ApplicationStatus.REJECTED || application.status() == ApplicationStatus.HIRED) {
             throw new InvalidStateTransitionException(
                     "Cannot schedule interview for application in terminal status: " + application.status()
@@ -84,6 +85,7 @@ public class InterviewServiceImpl implements InterviewService {
 
         Interview saved = interviewRepository.save(interview);
 
+        // Auto-advance from SCREENING on first round; keep INTERVIEW for follow-up rounds
         if (application.status() == ApplicationStatus.SCREENING) {
             recruitmentApi.updateStatus(
                     request.applicationId(),
@@ -126,6 +128,7 @@ public class InterviewServiceImpl implements InterviewService {
     @Override
     @Transactional(readOnly = true)
     public List<InterviewResponse> getInterviewsForCandidate(UUID candidateId) {
+        // Interviews reference applicationId only, so resolve candidate apps via module API first
         List<UUID> applicationIds = recruitmentApi.getApplicationsByCandidateId(candidateId).stream()
                 .map(ApplicationDetails::id)
                 .toList();

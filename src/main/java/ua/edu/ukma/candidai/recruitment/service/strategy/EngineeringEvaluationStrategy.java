@@ -32,6 +32,7 @@ public class EngineeringEvaluationStrategy implements CandidateEvaluationStrateg
                 .average()
                 .orElse(0.0);
 
+        // Engineering enforces a strict veto: any single REJECT blocks HIRE regardless of average score
         boolean hasRejection = feedbacks.stream()
                 .anyMatch(f -> f.decision() == InterviewDecision.REJECT);
 

@@ -56,6 +56,7 @@ public class ApplicationReviewWebController {
             Principal principal,
             Locale locale) {
         if (bindingResult.hasErrors()) {
+            // Re-render detail view keeping the bound statusForm with validation errors intact
             populateReviewModel(model, id, principal);
             return VIEW_DETAIL;
         }
@@ -81,6 +82,7 @@ public class ApplicationReviewWebController {
             Principal principal,
             Locale locale) {
         if (bindingResult.hasErrors()) {
+            // Re-render detail view keeping the bound statusForm with validation errors intact
             populateReviewModel(model, id, principal);
             return VIEW_DETAIL;
         }
@@ -100,6 +102,7 @@ public class ApplicationReviewWebController {
             InvalidStateTransitionException ex,
             HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
+        // Extract {id} from request URI attributes since @PathVariable isn't injected in @ExceptionHandler
         String applicationId = resolvePathVariable(request, "id");
         log.warn("Rejected operation for application {}: {}", applicationId, ex.getMessage());
         redirectAttributes.addFlashAttribute(FLASH_ERROR, ex.getMessage());
@@ -132,6 +135,7 @@ public class ApplicationReviewWebController {
         model.addAttribute("decisions", view.decisions());
         model.addAttribute("canSubmitFeedback", view.canSubmitFeedback());
         model.addAttribute("canScheduleInterview", view.canScheduleInterview());
+        // Preserve user-submitted forms carrying BindingResult errors on validation re-renders
         if (!model.containsAttribute("statusForm")) {
             model.addAttribute("statusForm", view.defaultStatusForm());
         }

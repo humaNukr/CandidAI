@@ -37,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static ua.edu.ukma.candidai.vacancy.web.VacancyWebTestResources.*;
 
 @WebMvcTest(controllers = VacancyWebController.class)
+// Import method security and web exception advice because @WebMvcTest excludes them by default.
 @Import({MethodSecurityConfiguration.class, TestSecurityConfiguration.class, WebExceptionAdvice.class})
 @EnableSpringDataWebSupport
 class VacancyWebControllerTest {
@@ -80,6 +81,7 @@ class VacancyWebControllerTest {
                 .andExpect(model().attribute("selectedView", ua.edu.ukma.candidai.vacancy.web.model.VacancyView.CARDS));
     }
 
+    // Security: Spring rejects arbitrary strings via VacancyView enum binding before Thymeleaf runs.
     @Test
     @DisplayName("listVacancies - should reject invalid view name with 400 Bad Request to prevent SSTI")
     @WithMockUser(username = RECRUITER_EMAIL, roles = "RECRUITER")
@@ -368,6 +370,7 @@ class VacancyWebControllerTest {
                 .isEqualTo(EXPECTED_CREATE_REQUEST);
     }
 
+    // Verify candidate-specific application lookup switches the row action from Apply to Applied/Edit.
     @Test
     @DisplayName("listVacancies - should populate applied vacancies and render badge in table view")
     @WithMockUser(username = CANDIDATE_EMAIL, roles = "CANDIDATE")

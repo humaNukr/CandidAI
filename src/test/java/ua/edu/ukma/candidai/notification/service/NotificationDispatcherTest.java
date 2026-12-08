@@ -119,6 +119,7 @@ class NotificationDispatcherTest {
     @Test
     @DisplayName("records FAILED when sender throws exception and continues to remaining senders")
     void givenSenderThrowsException_dispatch_shouldRecordFailedStatusAndContinueToRemainingSenders() {
+        // Invariant: each channel allocates its own notification ID even when a prior channel fails.
         UserNotificationProfile profile = sampleUserNotificationProfile();
         RuntimeException exception = sampleSmtpException();
         Notification expectedEmail = sampleNotification(

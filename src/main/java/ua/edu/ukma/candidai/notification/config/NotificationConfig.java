@@ -19,6 +19,7 @@ public class NotificationConfig {
 
     @Bean
     public RestClient restClient() {
+        // Explicit timeouts prevent hung Telegram Bot API calls from blocking polling or notification threads.
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofMillis(properties.telegram().connectTimeoutMs()));
         factory.setReadTimeout(Duration.ofMillis(properties.telegram().readTimeoutMs()));

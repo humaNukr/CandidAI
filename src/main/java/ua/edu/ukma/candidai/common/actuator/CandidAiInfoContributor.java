@@ -16,6 +16,7 @@ public class CandidAiInfoContributor implements InfoContributor {
 
     @Override
     public void contribute(Info.Builder builder) {
+        // Expose only boolean readiness for AI screening so the API key itself never leaks via /actuator/info.
         String geminiApiKey = environment.getProperty("spring.ai.google.genai.api-key", "");
         boolean aiScreeningConfigured = !geminiApiKey.isBlank();
         boolean mailEnabled = Boolean.parseBoolean(

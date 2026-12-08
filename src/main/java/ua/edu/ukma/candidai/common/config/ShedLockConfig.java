@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @Configuration
 @EnableScheduling
+// PROXY_METHOD intercepts @SchedulerLock on Spring beans; defaultLockAtMostFor guards against crashed nodes.
 @EnableSchedulerLock(defaultLockAtMostFor = "PT30S", interceptMode = EnableSchedulerLock.InterceptMode.PROXY_METHOD)
 public class ShedLockConfig {
 
@@ -19,6 +20,7 @@ public class ShedLockConfig {
         return new JdbcTemplateLockProvider(
                 JdbcTemplateLockProvider.Configuration.builder()
                         .withJdbcTemplate(new JdbcTemplate(dataSource))
+                        // Use database clock instead of app-node clocks to eliminate cross-node skew.
                         .usingDbTime()
                         .build()
         );
