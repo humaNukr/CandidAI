@@ -55,8 +55,8 @@ class InterviewWebFacadeTest {
     @DisplayName("getInterviews should filter by applicationId and enrich list items")
     void givenApplicationId_getInterviews_shouldFilterByApplicationAndEnrichViews() {
         List<InterviewListItemView> expected = List.of(
-                scheduledInterviewListItemView(),
-                completedInterviewListItemView()
+                completedInterviewListItemView(),
+                scheduledInterviewListItemView()
         );
 
         when(interviewService.getInterviewsByApplicationId(APPLICATION_ID))
@@ -64,7 +64,24 @@ class InterviewWebFacadeTest {
         when(recruitmentApi.getApplication(APPLICATION_ID)).thenReturn(applicationDetails());
 
         List<InterviewListItemView> actual = interviewWebFacade.getInterviews(
-                InterviewStatus.SCHEDULED, true, APPLICATION_ID, RECRUITER_EMAIL
+                null, false, APPLICATION_ID, RECRUITER_EMAIL
+        );
+
+        assertThat(actual).usingRecursiveComparison().isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("getInterviews should combine mine and status filters")
+    void givenMineAndStatusFilters_getInterviews_shouldFilterByBoth() {
+        List<InterviewListItemView> expected = List.of(scheduledInterviewListItemView());
+
+        when(userApi.getUserNotificationProfileByEmail(RECRUITER_EMAIL)).thenReturn(Optional.of(recruiterProfile()));
+        when(interviewService.getInterviewsByInterviewerId(SEED_RECRUITER_ID))
+                .thenReturn(List.of(scheduledInterviewResponse(), completedInterviewResponse()));
+        when(recruitmentApi.getApplication(APPLICATION_ID)).thenReturn(applicationDetails());
+
+        List<InterviewListItemView> actual = interviewWebFacade.getInterviews(
+                InterviewStatus.SCHEDULED, true, null, RECRUITER_EMAIL
         );
 
         assertThat(actual).usingRecursiveComparison().isEqualTo(expected);

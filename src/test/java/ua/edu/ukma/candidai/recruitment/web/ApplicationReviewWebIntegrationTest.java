@@ -96,6 +96,15 @@ class ApplicationReviewWebIntegrationTest {
     }
 
     @Test
+    @DisplayName("GET /applications/{id} - should return 404 when id is malformed UUID")
+    void givenMalformedId_viewApplicationDetail_shouldReturnNotFound() throws Exception {
+        mockMvc.perform(get("/applications/not-a-uuid")
+                        .with(user(RECRUITER_EMAIL).roles("RECRUITER")))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"));
+    }
+
+    @Test
     @DisplayName("GET /applications/{id} - should forbid CANDIDATE role with 403")
     void givenCandidateRole_viewApplicationDetail_shouldReturnForbidden() throws Exception {
         insertApplication(jdbcClient, applicationId, vacancyId, ApplicationStatus.APPLIED);

@@ -22,6 +22,7 @@ import ua.edu.ukma.candidai.user.UserNotificationProfile;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -122,14 +123,29 @@ public class InterviewWebFacade {
             boolean mine,
             UUID applicationId,
             String currentUserEmail) {
+        UUID interviewerId = null;
+        if (mine) {
+            Optional<UserNotificationProfile> profile = resolveUserProfile(currentUserEmail);
+            if (profile.isEmpty()) {
+                return List.of();
+            }
+            interviewerId = profile.get().userId();
+        }
+
+        List<InterviewResponse> base = fetchBaseInterviews(status, interviewerId, applicationId);
+        return applyFiltersAndSort(base, status, interviewerId);
+    }
+
+    private List<InterviewResponse> fetchBaseInterviews(
+            InterviewStatus status,
+            UUID interviewerId,
+            UUID applicationId) {
         if (applicationId != null) {
             return interviewService.getInterviewsByApplicationId(applicationId);
         }
 
-        if (mine) {
-            return resolveUserProfile(currentUserEmail)
-                    .map(profile -> interviewService.getInterviewsByInterviewerId(profile.userId()))
-                    .orElse(List.of());
+        if (interviewerId != null) {
+            return interviewService.getInterviewsByInterviewerId(interviewerId);
         }
 
         if (status != null) {
@@ -137,6 +153,20 @@ public class InterviewWebFacade {
         }
 
         return interviewService.getAllInterviews();
+    }
+
+    private List<InterviewResponse> applyFiltersAndSort(
+            List<InterviewResponse> interviews,
+            InterviewStatus status,
+            UUID interviewerId) {
+        return interviews.stream()
+                .filter(interview -> status == null || interview.status() == status)
+                .filter(interview -> interviewerId == null || interviewerId.equals(interview.interviewerId()))
+                .sorted(Comparator.comparing(
+                        InterviewResponse::scheduledAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .toList();
     }
 
     private List<InterviewListItemView> toListItemViews(List<InterviewResponse> interviews) {
