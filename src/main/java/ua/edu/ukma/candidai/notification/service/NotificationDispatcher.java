@@ -32,6 +32,7 @@ public class NotificationDispatcher {
     }
 
     private void dispatchToProfile(UserNotificationProfile profile, String subject, String body) {
+        // Fan out to every channel (e.g., email, Telegram) configured on the recipient's profile.
         for (NotificationSender sender : senders) {
             if (sender.supports(profile)) {
                 sendAndRecord(sender, profile, subject, body);
@@ -64,6 +65,7 @@ public class NotificationDispatcher {
             log.info("[NOTIFICATION] Sent {} to recipient {}", sender.getChannel(),
                     profile.userId() != null ? profile.userId() : profile.email());
         } catch (Exception e) {
+            // Catch per-channel errors and persist FAILED status so other channels still execute.
             log.error("Failed to send notification via {}: {}", sender.getChannel(), e.getMessage(), e);
             Notification failedRecord = notification.markFailed(e.getMessage());
             notificationRepository.save(failedRecord);

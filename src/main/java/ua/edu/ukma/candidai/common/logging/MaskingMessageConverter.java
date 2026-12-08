@@ -31,6 +31,7 @@ public class MaskingMessageConverter extends CompositeConverter<ILoggingEvent> {
 
     @Override
     public String convert(ILoggingEvent event) {
+        // Standalone %mask usage has no child converter; delegate to super when wrapping patterns.
         if (getChildConverter() == null) {
             return mask(event.getFormattedMessage());
         }
@@ -43,10 +44,12 @@ public class MaskingMessageConverter extends CompositeConverter<ILoggingEvent> {
     }
 
     public String mask(String message) {
+        // Fast-path skip avoids running four regex matchers on clean log lines.
         if (message == null || message.isEmpty() || !mightContainSensitiveData(message)) {
             return message;
         }
 
+        // Apply quoted secret pattern before unquoted so multi-word passphrases stay fully masked.
         String masked = QUOTED_SENSITIVE_PATTERN.matcher(message)
                 .replaceAll("$1$2" + MASKED_VALUE + "$2");
         masked = UNQUOTED_SENSITIVE_PATTERN.matcher(masked)
@@ -69,6 +72,7 @@ public class MaskingMessageConverter extends CompositeConverter<ILoggingEvent> {
                 || containsPhoneCandidate(message);
     }
 
+    // Scan for local 10-digit '0XX...' phone prefixes without allocating a lowercase copy.
     private boolean containsPhoneCandidate(String s) {
         int len = s.length();
         for (int i = 0; i <= len - 10; i++) {

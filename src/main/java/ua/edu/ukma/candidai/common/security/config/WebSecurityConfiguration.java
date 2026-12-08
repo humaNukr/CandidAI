@@ -17,6 +17,7 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 @Configuration(proxyBeanMethods = false)
 public class WebSecurityConfiguration {
 
+    // Catch-all chain (4) for stateful browser sessions with CSRF protection enabled by default.
     private static final int CHAIN_ORDER = 4;
 
     @Bean
@@ -47,6 +48,7 @@ public class WebSecurityConfiguration {
                         .requestMatchers("/assessments/**").hasAnyRole("ADMIN", "RECRUITER")
                         .requestMatchers(HttpMethod.GET, "/vacancies/new").hasAnyRole("RECRUITER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/vacancies").hasAnyRole("RECRUITER", "ADMIN")
+                        // Listed after /vacancies/new so static literal path matches before the wildcard.
                         .requestMatchers(HttpMethod.GET, "/vacancies/*").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
@@ -59,9 +61,11 @@ public class WebSecurityConfiguration {
                         .invalidateHttpSession(true)
                         .deleteCookies("CANDIDAI_SESSION_ID", "JSESSIONID"))
                 .sessionManagement(session -> session
+                        // Migrate session ID on login to prevent session fixation; cap at one active session.
                         .sessionFixation(SessionManagementConfigurer.SessionFixationConfigurer::migrateSession)
                         .maximumSessions(1))
                 .headers(headers -> headers
+                        // Disallow inline scripts/styles and framing in Thymeleaf UI to mitigate XSS/clickjacking.
                         .contentSecurityPolicy(csp -> csp.policyDirectives(
                                 "default-src 'self'; img-src 'self' data:; "
                                         + "script-src 'self'; style-src 'self'; frame-ancestors 'none'"))
@@ -70,6 +74,7 @@ public class WebSecurityConfiguration {
                 .build();
     }
 
+    // Publishes container session destroy events so concurrent-session limits (maximumSessions) work.
     @Bean
     public HttpSessionEventPublisher httpSessionEventPublisher() {
         return new HttpSessionEventPublisher();

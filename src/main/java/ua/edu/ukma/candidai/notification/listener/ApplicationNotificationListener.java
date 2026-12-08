@@ -15,6 +15,7 @@ public class ApplicationNotificationListener {
 
     private final NotificationDispatcher dispatcher;
 
+    // Runs asynchronously after the source transaction commits so delivery errors never roll back domain data.
     @ApplicationModuleListener
     public void on(ApplicationSubmittedEvent event) {
         String subject = "Application received: " + event.candidateName();

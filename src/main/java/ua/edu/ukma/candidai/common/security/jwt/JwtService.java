@@ -31,6 +31,7 @@ public class JwtService {
             @Value("${candidai.security.jwt.secret}") String secret,
             @Value("${candidai.security.jwt.expiration-minutes:60}") long expirationMinutes,
             CommonGenerator commonGenerator) {
+        // Enforce 256-bit minimum HMAC-SHA key length required by JJWT for HS256 signing.
         byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length < MIN_KEY_LENGTH_BYTES) {
             throw new IllegalArgumentException(
@@ -39,6 +40,7 @@ public class JwtService {
         }
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         this.expirationMinutes = expirationMinutes;
+        // Inject clock via CommonGenerator for deterministic unit tests; fallback supports direct construction.
         this.commonGenerator = commonGenerator != null ? commonGenerator : new CommonGenerator();
     }
 

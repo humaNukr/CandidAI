@@ -52,6 +52,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         VacancyDetails vacancy = vacancyApi.getVacancyDetails(application.vacancyId());
         log.debug("Retrieved vacancy details: title='{}'", vacancy.title());
 
+        // Falls back to a synthetic summary if the resume file is missing or unparseable.
         String resumeText = resumeContentExtractor.extractText(
                 application.resumeUrl(),
                 application.candidateName()
@@ -68,6 +69,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         String fileName = extractFileName(application.resumeUrl());
         String contentType = resolveContentType(fileName);
+        // Always persist the screening attempt (COMPLETED or FAILED) for auditability.
         AiAnalysisRecord record = AiAnalysisRecord.fromScreeningResult(
                 commonGenerator.uuid(),
                 result,
@@ -77,6 +79,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         );
         aiAnalysisRecordRepository.save(record);
 
+        // Keep application status unchanged on AI failure so recruiters can retry later.
         if (result.status() == ScreeningStatus.FAILED) {
             log.warn("AI screening failed for application {}: {}. Status unchanged.",
                     applicationId, result.errorMessage());
@@ -86,6 +89,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Boolean.TRUE.equals(result.passed())) {
             log.info("Application {} passed AI screening with score {}.",
                     applicationId, result.matchingScore());
+            // Advance only from APPLIED to avoid regressing candidates already in later stages.
             if (application.status() == ApplicationStatus.APPLIED) {
                 recruitmentApi.updateStatus(
                         applicationId,
@@ -97,6 +101,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         } else {
             log.info("Application {} rejected by AI screening with score {}.",
                     applicationId, result.matchingScore());
+            // Guard against redundant REJECTED transitions if screening is re-run.
             if (application.status() != ApplicationStatus.REJECTED) {
                 recruitmentApi.updateStatus(
                         applicationId,
@@ -116,6 +121,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         log.info("Fetching screening report for application: {}", applicationId);
         log.debug("Querying screening repository for applicationId: {}", applicationId);
         return aiAnalysisRecordRepository
+                // Scope to RESUME_SCREENING so vision document records do not shadow screening reports.
                 .findTopByApplicationIdAndCategoryOrderByCreatedAtDesc(
                         applicationId,
                         AiAnalysisRecord.RESUME_SCREENING_CATEGORY
@@ -144,6 +150,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             return DEFAULT_RESUME_FILE_NAME;
         }
         String sanitized = resumeUrl.trim();
+        // Strip query strings from signed/download URLs before extracting filename and extension.
         int queryIdx = sanitized.indexOf('?');
         if (queryIdx >= 0) {
             sanitized = sanitized.substring(0, queryIdx);

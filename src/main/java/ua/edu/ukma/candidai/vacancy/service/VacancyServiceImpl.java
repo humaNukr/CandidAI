@@ -45,6 +45,7 @@ class VacancyServiceImpl implements VacancyService {
 
     @Override
     @Transactional
+    // Evict the owning company cache because its activeVacanciesCount may increase.
     @CacheEvict(
             value = CacheConfig.COMPANIES_BY_ID_CACHE,
             key = "#request.companyId()",
@@ -52,6 +53,7 @@ class VacancyServiceImpl implements VacancyService {
     )
     @AuditAction(action = "CREATE_VACANCY", description = "Create new vacancy")
     public VacancyResponse createVacancy(CreateVacancyRequest request) {
+        // Only block duplicate titles among active OPEN vacancies; draft/closed/deleted ones do not conflict.
         if (vacancyRepository.existsByAuthorIdAndTitleIgnoreCaseAndStatusAndDeletedFalse(
                 request.authorId(), request.title(), VacancyStatus.OPEN)) {
             log.warn("Duplicate active vacancy creation rejected for author {} with title '{}'",
@@ -76,6 +78,7 @@ class VacancyServiceImpl implements VacancyService {
     }
 
     @Override
+    // Cache individual vacancy lookups; evicted on status change or soft delete.
     @Cacheable(value = CacheConfig.VACANCIES_BY_ID_CACHE, key = "#id")
     public VacancyResponse getVacancyById(UUID id) {
         Vacancy vacancy = findActiveVacancyOrThrow(id);
@@ -84,6 +87,7 @@ class VacancyServiceImpl implements VacancyService {
 
     @Override
     @Transactional
+    // Evict all company cache entries because Vacancy lacks a company-scoped count update here.
     @Caching(evict = {
             @CacheEvict(value = CacheConfig.VACANCIES_BY_ID_CACHE, key = "#id"),
             @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, allEntries = true)
@@ -97,6 +101,7 @@ class VacancyServiceImpl implements VacancyService {
         vacancyRepository.save(vacancy);
         log.info("Updated vacancy {} status from {} to {}", id, oldStatus, request.status());
 
+        // Notify downstream listeners only after the status transition is persisted.
         eventPublisher.publishEvent(new VacancyStatusChangedEvent(
                 vacancy.getId(),
                 vacancy.getTitle(),
@@ -111,6 +116,7 @@ class VacancyServiceImpl implements VacancyService {
 
     @Override
     @Transactional
+    // Evict both the vacancy entry and all company entries since active vacancy counts may drop.
     @Caching(evict = {
             @CacheEvict(value = CacheConfig.VACANCIES_BY_ID_CACHE, key = "#id"),
             @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, allEntries = true)
@@ -124,6 +130,7 @@ class VacancyServiceImpl implements VacancyService {
     }
 
     private List<Skill> resolveOrCreateSkills(List<String> required, List<String> preferred) {
+        // Deduplicate required and preferred skills case-insensitively before creating missing rows.
         List<String> allSkillNames = new ArrayList<>();
         if (required != null) {
             required.stream()
@@ -161,6 +168,7 @@ class VacancyServiceImpl implements VacancyService {
     private Vacancy findActiveVacancyOrThrow(UUID id) {
         Vacancy vacancy = vacancyRepository.findWithSkillsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Vacancy not found with id: " + id));
+        // Treat soft-deleted vacancies identically to missing ones so callers receive 404.
         if (vacancy.isDeleted()) {
             throw new ResourceNotFoundException("Vacancy not found with id: " + id);
         }

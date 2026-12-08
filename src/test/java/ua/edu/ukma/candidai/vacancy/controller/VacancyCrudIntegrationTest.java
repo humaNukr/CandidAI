@@ -191,6 +191,7 @@ class VacancyCrudIntegrationTest {
         assertThat(isDeleted).isFalse();
     }
 
+    // Verify DELETE performs a soft delete (deleted = true) rather than removing the database row.
     @Test
     @WithMockUser(username = "admin@candidai.ua", roles = "ADMIN")
     void givenExistingVacancy_deleteVacancy_shouldReturn204AndRemoveOrMarkDeleted() throws Exception {

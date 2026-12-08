@@ -59,6 +59,7 @@ class ShedLockInterviewReminderIntegrationTest {
 
     @BeforeEach
     void setUpTestData() {
+        // Clear ShedLock's in-memory lock cache so each test sees fresh database lock state
         if (lockProvider instanceof StorageBasedLockProvider storageBasedLockProvider) {
             storageBasedLockProvider.clearCache();
         }
@@ -136,6 +137,7 @@ class ShedLockInterviewReminderIntegrationTest {
     @DisplayName("sendUpcomingInterviewReminders - should skip execution when ShedLock is held by another node")
     void sendUpcomingInterviewReminders_WhenLockedByAnotherNode_ShouldSkipExecution() {
         Instant now = Instant.now();
+        // Pre-insert an active lock row to simulate another replica currently running the job
         jdbcTemplate.update(
                 "INSERT INTO shedlock (name, lock_until, locked_at, locked_by) VALUES (?, ?, ?, ?)",
                 LOCK_NAME,

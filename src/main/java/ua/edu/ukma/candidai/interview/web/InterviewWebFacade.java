@@ -35,6 +35,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class InterviewWebFacade {
 
+    // HTML datetime-local inputs omit timezone offsets, so UI times map to Europe/Kyiv
     private static final ZoneId KYIV_ZONE = ZoneId.of("Europe/Kyiv");
 
     private final InterviewService interviewService;
@@ -132,6 +133,7 @@ public class InterviewWebFacade {
             interviewerId = profile.get().userId();
         }
 
+        // Fetch the narrowest indexed slice first, then apply remaining filters in memory
         List<InterviewResponse> base = fetchBaseInterviews(status, interviewerId, applicationId);
         return applyFiltersAndSort(base, status, interviewerId);
     }
@@ -170,6 +172,7 @@ public class InterviewWebFacade {
     }
 
     private List<InterviewListItemView> toListItemViews(List<InterviewResponse> interviews) {
+        // Cache per-request application lookups when an application has multiple interview rounds
         Map<UUID, ApplicationDetails> appCache = new HashMap<>();
 
         return interviews.stream()
@@ -190,6 +193,7 @@ public class InterviewWebFacade {
             return null;
         }
 
+        // Degrade gracefully so a missing application record never breaks the whole interview list
         try {
             return recruitmentApi.getApplication(applicationId);
         } catch (ResourceNotFoundException ex) {

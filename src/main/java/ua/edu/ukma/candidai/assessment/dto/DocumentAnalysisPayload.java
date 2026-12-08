@@ -41,6 +41,7 @@ public record DocumentAnalysisPayload(
             = "Automated visual document analysis is temporarily unavailable. Manual review required.";
 
     public DocumentAnalysisPayload {
+        // Defensive defaults ensure missing or null JSON fields from LLMs never cause NPEs.
         keySkills = keySkills != null ? List.copyOf(keySkills) : List.of();
         fallback = Boolean.TRUE.equals(fallback);
     }
@@ -57,6 +58,7 @@ public record DocumentAnalysisPayload(
     }
 
     public DocumentAnalysisPayload asCompleted() {
+        // Normalize whitespace and guarantee fallback=false for validated model responses.
         return new DocumentAnalysisPayload(
                 documentCategory.trim(),
                 matchingScore,

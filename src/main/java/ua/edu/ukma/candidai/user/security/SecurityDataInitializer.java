@@ -36,6 +36,7 @@ public class SecurityDataInitializer implements ApplicationRunner {
         );
 
         for (SeedAccount account : accounts) {
+            // Check per account so seeding stays idempotent across restarts and preserves existing users.
             if (!userRepository.existsByEmailIgnoreCase(account.email())) {
                 User user = User.builder()
                         .id(commonGenerator.uuid())

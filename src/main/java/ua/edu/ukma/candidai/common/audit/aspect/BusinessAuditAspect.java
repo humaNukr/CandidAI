@@ -35,6 +35,7 @@ import java.util.UUID;
 
 @Aspect
 @Component
+// Run outside @Transactional (LOWEST_PRECEDENCE) so audit persistence executes even on rollback.
 @Order(20)
 public class BusinessAuditAspect {
 
@@ -44,6 +45,7 @@ public class BusinessAuditAspect {
     private final ObjectMapper objectMapper;
     private final AuditLogPersistenceService auditLogPersistenceService;
 
+    // Persistence service is optional so sliced tests (e.g. @WebMvcTest) load without JPA beans.
     public BusinessAuditAspect(
             ObjectMapper objectMapper,
             @Autowired(required = false) @Nullable AuditLogPersistenceService auditLogPersistenceService
@@ -77,6 +79,7 @@ public class BusinessAuditAspect {
             exceptionClass = ex.getClass().getName();
             throw ex;
         } finally {
+            // Re-resolve actor after login/auth methods populate SecurityContextHolder during execution.
             if (actor.userId() == null && "ANONYMOUS".equals(actor.userEmail())) {
                 actor = resolveActor();
             }
@@ -105,6 +108,7 @@ public class BusinessAuditAspect {
         if (auditLogPersistenceService == null) {
             return;
         }
+        // Never let audit DB failures break or mask the audited business operation.
         try {
             auditLogPersistenceService.saveAuditLog(record);
         } catch (Exception ex) {
@@ -133,6 +137,7 @@ public class BusinessAuditAspect {
                     ? parameterNames[i] : parameters[i].getName();
             Object arg = args[i];
 
+            // Parameter-level @AuditSensitive masks the whole argument; otherwise inspect DTO fields.
             if (parameters[i].isAnnotationPresent(AuditSensitive.class)) {
                 AuditSensitive sensitive = parameters[i].getAnnotation(AuditSensitive.class);
                 paramsMap.put(paramName, sensitive.mask());
@@ -165,6 +170,7 @@ public class BusinessAuditAspect {
     }
 
     private void maskFieldsRecursively(Class<?> clazz, ObjectNode objectNode) {
+        // Walk class hierarchy on serialized JSON tree so inherited sensitive fields are also masked.
         Class<?> current = clazz;
         while (current != null && current != Object.class) {
             for (Field field : current.getDeclaredFields()) {
@@ -191,6 +197,7 @@ public class BusinessAuditAspect {
                 .findFirst()
                 .orElse("ROLE_ANONYMOUS");
 
+        // Prefer AuditPrincipal for domain userId/email, falling back to Spring Security UserDetails.
         Object principal = authentication.getPrincipal();
         if (principal instanceof AuditPrincipal auditPrincipal) {
             userId = auditPrincipal.getId();

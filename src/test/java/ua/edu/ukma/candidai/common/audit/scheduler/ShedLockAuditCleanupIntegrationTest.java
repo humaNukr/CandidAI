@@ -18,6 +18,7 @@ import static ua.edu.ukma.candidai.common.audit.AuditDomainTestResources.*;
 
 @IntegrationTest
 @DBRider
+// cacheConnection=false avoids stale DBUnit connections across tests; ignore dynamic lock timestamps.
 @DBUnit(caseSensitiveTableNames = true, cacheConnection = false)
 class ShedLockAuditCleanupIntegrationTest {
 

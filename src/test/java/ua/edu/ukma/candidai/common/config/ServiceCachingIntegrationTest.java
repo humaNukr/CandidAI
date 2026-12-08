@@ -50,6 +50,7 @@ class ServiceCachingIntegrationTest {
         CreateVacancyRequest createRequest = aValidCreateVacancyRequest();
         VacancyResponse created = vacancyService.createVacancy(createRequest);
 
+        // Creation does not pre-warm vacanciesById; only reads populate it and mutations evict it.
         Cache cache = Objects.requireNonNull(cacheManager.getCache(CacheConfig.VACANCIES_BY_ID_CACHE));
         assertThat(cache.get(created.id())).isNull();
 
@@ -76,6 +77,7 @@ class ServiceCachingIntegrationTest {
         companyService.getCompanyById(created.id());
         companyService.getCompanies(null);
         assertThat(byIdCache.get(created.id())).isNotNull();
+        // Unfiltered getCompanies(null) stores its cached list under the synthetic "ALL" key.
         assertThat(listCache.get("ALL")).isNotNull();
 
         companyService.updateCompany(created.id(), new UpdateCompanyRequest(
@@ -88,6 +90,7 @@ class ServiceCachingIntegrationTest {
         assertThat(listCache.get("ALL")).isNull();
     }
 
+    // Vacancy changes must evict companiesById because CompanyResponse embeds vacancy-derived details.
     @Test
     void vacancyMutations_shouldEvictCompanyByIdCache() {
         VacancyResponse created = vacancyService.createVacancy(aValidCreateVacancyRequest());

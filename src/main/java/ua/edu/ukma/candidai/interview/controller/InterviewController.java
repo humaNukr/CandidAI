@@ -87,6 +87,7 @@ public class InterviewController {
             @RequestParam(required = false) UUID interviewerId,
             @RequestParam(required = false) InterviewStatus status
     ) {
+        // Require exactly one filter so REST callers cannot trigger an unbounded full-table scan
         long filterCount = Stream.of(applicationId, interviewerId, status)
                 .filter(Objects::nonNull)
                 .count();

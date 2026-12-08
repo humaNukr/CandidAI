@@ -57,6 +57,7 @@ public class ApplicationServiceImpl implements ApplicationService {
             throw new ResourceNotFoundException("Vacancy not found or is closed with id: " + request.vacancyId());
         }
 
+        // Prevent duplicate applications per vacancy using email as the natural uniqueness key
         if (applicationRepository.existsByVacancyIdAndEmail(request.vacancyId(), request.email())) {
             log.warn("Application rejected: candidate with email {} already applied to vacancy {}",
                     request.email(), request.vacancyId());
@@ -70,6 +71,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         Application application = Application.create(request, applicationId, now);
         Application saved = applicationRepository.save(application);
 
+        // Publish Spring Modulith event so downstream AI screening and notifications run asynchronously
         eventPublisher.publishEvent(new ApplicationSubmittedEvent(
                 saved.getId(),
                 saved.getVacancyId(),
@@ -106,6 +108,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     @Transactional(readOnly = true)
     public Optional<ApplicationResponse> findCandidateApplication(UUID vacancyId, UUID candidateId) {
+        // Short-circuit incomplete lookups so unauthenticated or partial contexts avoid pointless DB queries
         if (vacancyId == null || candidateId == null) {
             return Optional.empty();
         }
@@ -176,6 +179,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .map(applicationMapper::toResponse)
                 .toList();
         if (sortByScore) {
+            // Place unscored (null) applications at the bottom when ranking by AI matching score
             return applications.stream()
                     .sorted(Comparator.comparing(
                             ApplicationResponse::matchingScore,
@@ -200,6 +204,7 @@ public class ApplicationServiceImpl implements ApplicationService {
             UUID interviewerId) {
         Application application = findApplicationOrThrow(id);
 
+        // Interview feedback may only be recorded while the application is actively in INTERVIEW stage
         if (!application.isInInterview()) {
             log.warn("Cannot submit interview feedback for application {} in status {}", id, application.getStatus());
             throw new InvalidStateTransitionException(
@@ -234,10 +239,12 @@ public class ApplicationServiceImpl implements ApplicationService {
         ApplicationStatus newStatus = request.status();
 
         Instant now = commonGenerator.now();
+        // Preserve existing comment and matchingScore if omitted (null) in the status-update request
         String comment = request.comment() != null ? request.comment() : existing.getComment();
         Integer matchingScore = request.matchingScore() != null ? request.matchingScore() : existing.getMatchingScore();
         existing.updateStatus(newStatus, matchingScore, comment, now);
 
+        // Enforce hiring bar: block advancing to OFFER when aggregated interview evaluation recommends REJECT
         if (newStatus == ApplicationStatus.OFFER) {
             EvaluationResult evaluation = candidateEvaluationService.evaluateCandidate(id);
             if (evaluation.recommendedDecision() == InterviewDecision.REJECT) {

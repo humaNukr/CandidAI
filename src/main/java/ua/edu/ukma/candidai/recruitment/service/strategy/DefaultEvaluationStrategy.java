@@ -14,6 +14,7 @@ public class DefaultEvaluationStrategy implements CandidateEvaluationStrategy {
 
     @Override
     public boolean supports(JobCategory category) {
+        // Fallback strategy for all non-engineering, non-management job categories
         return category != JobCategory.ENGINEERING && category != JobCategory.MANAGEMENT;
     }
 

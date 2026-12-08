@@ -50,6 +50,7 @@ public class CompanyController {
             @ApiResponse(responseCode = "409", description = "Company with this name already exists",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
+    // Company mutations are restricted to ADMIN; recruiters and candidates have read-only access.
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

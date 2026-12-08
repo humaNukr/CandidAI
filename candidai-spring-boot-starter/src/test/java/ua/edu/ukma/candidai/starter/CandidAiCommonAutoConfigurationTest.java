@@ -81,6 +81,7 @@ class CandidAiCommonAutoConfigurationTest {
     @Test
     @DisplayName("load - should discover auto-configuration through Spring Boot imports file")
     void givenAutoConfigurationImports_load_shouldContainStarterAutoConfiguration() {
+        // Confirms META-INF/.../AutoConfiguration.imports registers the starter for Spring Boot auto-discovery.
         List<String> configurations = ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader())
                 .getCandidates();
 

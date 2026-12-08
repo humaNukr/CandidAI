@@ -50,6 +50,7 @@ import static ua.edu.ukma.candidai.recruitment.RecruitmentTestResources.anApplic
         InterviewController.class,
         AssessmentController.class
 })
+// Pair MethodSecurityConfiguration with permissive HTTP chain so @PreAuthorize rules are tested directly.
 @Import({MethodSecurityConfiguration.class, TestSecurityConfiguration.class})
 class MethodSecurityTest {
 
@@ -227,6 +228,7 @@ class MethodSecurityTest {
                 .andExpect(status().isOk());
     }
 
+    // Expect 403 rather than 401 because TestSecurityConfiguration permits all HTTP requests before @PreAuthorize.
     @Test
     @DisplayName("deleteCompany - should return 403 Forbidden for anonymous user")
     @WithAnonymousUser

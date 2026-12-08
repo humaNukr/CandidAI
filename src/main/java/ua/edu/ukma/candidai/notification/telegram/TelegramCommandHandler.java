@@ -23,6 +23,7 @@ public class TelegramCommandHandler {
     private final TelegramBotClient botClient;
 
     public void handleMessage(String chatId, String text) {
+        // Only handle deep-link "/start <userId>" commands used to pair a Telegram chat with an account.
         if (text == null || !text.startsWith(START_COMMAND)) {
             return;
         }
@@ -41,6 +42,7 @@ public class TelegramCommandHandler {
             userApi.linkTelegramChatId(userId, chatId);
             botClient.sendMessage(chatId, SUCCESS_MESSAGE, PARSE_MODE_HTML);
         } catch (ResourceNotFoundException e) {
+            // Reply directly in Telegram instead of rethrowing so polling continues uninterrupted.
             log.warn("User not found when linking Telegram chat id for user ID {}", userId, e);
             botClient.sendMessage(chatId, USER_NOT_FOUND_MESSAGE, PARSE_MODE_HTML);
         }

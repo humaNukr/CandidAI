@@ -59,6 +59,7 @@ public class UserController {
             @ApiResponse(responseCode = "404", description = "User not found",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
+    // Recruiters need read access to inspect candidate/interviewer details; all mutations remain ADMIN-only.
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
     @GetMapping("/{id}")
     public UserResponse getUserById(@PathVariable UUID id) {

@@ -13,6 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration(proxyBeanMethods = false)
 public class ActuatorSecurityConfiguration {
 
+    // Highest-priority chain (1) so Actuator endpoints use stateless HTTP Basic before API/Web chains.
     public static final int CHAIN_ORDER = 1;
 
     @Bean
@@ -24,6 +25,7 @@ public class ActuatorSecurityConfiguration {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Health probes and info stay public for orchestrators; other endpoints require ADMIN.
                         .requestMatchers(EndpointRequest.to("health", "info")).permitAll()
                         .requestMatchers(EndpointRequest.toAnyEndpoint()).hasRole("ADMIN")
                 )

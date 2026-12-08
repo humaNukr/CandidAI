@@ -31,6 +31,7 @@ class UserServiceImpl implements UserService {
     @Transactional
     @AuditAction(action = "CREATE_USER", description = "Register or create user")
     public UserResponse createUser(CreateUserRequest request) {
+        // Enforce case-insensitive email uniqueness before encoding and persisting.
         if (userRepository.existsByEmailIgnoreCase(request.email())) {
             throw new DuplicateResourceException("User with email " + request.email() + " already exists");
         }
@@ -85,6 +86,7 @@ class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void deleteUser(UUID id) {
+        // Load first so nonexistent IDs surface as 404 ResourceNotFoundException rather than a silent no-op.
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
 

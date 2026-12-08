@@ -22,6 +22,7 @@ public class CandidateApplicationLookupImpl implements CandidateApplicationLooku
             return Map.of();
         }
 
+        // Keep first status seen if legacy data ever contains duplicate applications for the same vacancy
         return applicationRepository.findByCandidateId(candidateId).stream()
                 .collect(Collectors.toMap(
                         Application::getVacancyId,

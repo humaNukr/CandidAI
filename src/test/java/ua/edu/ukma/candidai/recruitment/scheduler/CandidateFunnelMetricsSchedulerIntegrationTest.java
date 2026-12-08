@@ -64,6 +64,7 @@ class CandidateFunnelMetricsSchedulerIntegrationTest {
         saveApplication("candidate1@example.com", ApplicationStatus.APPLIED, SCORE_APPLIED, now);
         saveApplication("candidate2@example.com", ApplicationStatus.SCREENING, SCORE_SCREENING, now);
         saveApplication("candidate3@example.com", ApplicationStatus.HIRED, SCORE_HIRED, now);
+        // Leave matchingScore null on REJECTED row to verify SQL AVG ignores null scores (81.67 over 3 rows)
         saveApplication("candidate4@example.com", ApplicationStatus.REJECTED, null, now);
     }
 

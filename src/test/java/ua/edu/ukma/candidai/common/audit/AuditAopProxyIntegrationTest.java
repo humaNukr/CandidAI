@@ -50,6 +50,7 @@ class AuditAopProxyIntegrationTest {
     @Test
     @DisplayName("Services annotated with @AuditAction must be proxied by Spring AOP CGLIB proxy")
     void givenAnnotatedServices_whenInspectingBeans_thenAllAreAopCglibProxies() {
+        // Services have no interfaces and use CGLIB proxies so @AuditAction and @Transactional apply.
         assertThat(AopUtils.isAopProxy(vacancyService)).isTrue();
         assertThat(AopUtils.isCglibProxy(vacancyService)).isTrue();
 
@@ -77,6 +78,7 @@ class AuditAopProxyIntegrationTest {
         assertThat(testAuditAspect.getInterceptedActions()).contains("CREATE_VACANCY");
     }
 
+    // Separate test aspect verifies @AuditAction pointcut fires on real proxied service beans.
     @TestConfiguration
     static class TestAuditAspectConfiguration {
 

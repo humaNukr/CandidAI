@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Slf4j
+// Higher precedence than WebExceptionAdvice so @RestController errors return RFC 9457 ProblemDetail.
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(annotations = RestController.class)
 public class GlobalExceptionHandler {
@@ -71,6 +72,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ProblemDetail handleConstraintViolation(ConstraintViolationException ex) {
         Map<String, String> errors = new HashMap<>();
+        // Strip bean/method prefix from Jakarta property paths (e.g. "method.param" -> "param").
         for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
             String path = violation.getPropertyPath().toString();
             int dotIndex = path.lastIndexOf('.');
@@ -184,6 +186,7 @@ public class GlobalExceptionHandler {
         return problemDetail;
     }
 
+    // Rethrow security and Spring MVC ErrorResponse exceptions so 401/403/405 handlers apply instead of 500.
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) throws Exception {
         if (ex instanceof AuthenticationException

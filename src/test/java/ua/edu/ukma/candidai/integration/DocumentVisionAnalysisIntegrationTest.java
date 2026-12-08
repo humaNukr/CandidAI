@@ -82,6 +82,7 @@ class DocumentVisionAnalysisIntegrationTest {
         assertThat(actualResponse.createdAt()).isNotNull();
 
         assertThat(stubChatModel.getCallCount()).isEqualTo(1);
+        // Verify uploaded PNG bytes and MIME type reached Spring AI ChatModel as multimodal media.
         Prompt capturedPrompt = stubChatModel.getLastPrompt();
         assertThat(capturedPrompt).isNotNull();
         UserMessage userMessage = capturedPrompt.getInstructions().stream()
@@ -101,6 +102,7 @@ class DocumentVisionAnalysisIntegrationTest {
                 .isEqualTo(anExpectedCompletedVisionRecord());
         assertThat(persisted.getProcessingTimeMs()).isEqualTo(actualResponse.processingTimeMs());
 
+        // Seed a second FALLBACK WebP record so /history proves PostgreSQL filtering isolates COMPLETED PNGs.
         stubChatModel.stubError(new RuntimeException("Simulated outage for second record"));
         mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL).file(aValidWebpFile()))
                 .andExpect(status().isOk());
@@ -143,6 +145,7 @@ class DocumentVisionAnalysisIntegrationTest {
 
         ProblemDetail actual = parseProblemDetail(objectMapper, result);
         assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        // Unsupported format must fail validation before invoking AI Vision or writing a DB audit row.
         assertThat(stubChatModel.getCallCount()).isZero();
         assertThat(aiAnalysisRecordRepository.count()).isZero();
     }
@@ -151,6 +154,7 @@ class DocumentVisionAnalysisIntegrationTest {
     @WithMockUser(username = "recruiter@candidai.ua", roles = "RECRUITER")
     @DisplayName("POST /analyze-document - should return 200 and persist FALLBACK record when ChatModel fails")
     void givenChatModelFailure_analyzeDocument_shouldReturn200AndPersistFallback() throws Exception {
+        // Provider outages degrade gracefully to HTTP 200 with a FALLBACK payload persisted for auditability.
         stubChatModel.stubError(new RuntimeException("Simulated Gemini outage"));
         MockMultipartFile webpFile = aValidWebpFile();
         DocumentAnalysisResult expected = aFallbackDocumentResult(
@@ -214,6 +218,7 @@ class DocumentVisionAnalysisIntegrationTest {
         assertThat(actual.vacancyId()).isEqualTo(SAMPLE_VACANCY_ID);
         assertThat(actual.contentType()).isEqualTo("image/jpeg");
 
+        // Standalone document scans link to applicationId in history without creating a resume screening row.
         mockMvc.perform(get("/api/v1/applications/" + SAMPLE_APP_ID + "/screening"))
                 .andExpect(status().isNotFound());
     }
@@ -233,6 +238,7 @@ class DocumentVisionAnalysisIntegrationTest {
 
         ProblemDetail actual = parseProblemDetail(objectMapper, result);
         assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        // Size guard must reject >10MB uploads before calling AI Vision or saving any record.
         assertThat(stubChatModel.getCallCount()).isZero();
         assertThat(aiAnalysisRecordRepository.count()).isZero();
     }
@@ -243,6 +249,7 @@ class DocumentVisionAnalysisIntegrationTest {
     void givenInvalidSortProperty_getAnalysisHistory_shouldReturn400BadRequest() throws Exception {
         ProblemDetail expected = expectedBadRequestProblemDetail("placeholder", HISTORY_URL);
 
+        // Invalid sort fields must map to RFC 9457 400 ProblemDetail instead of leaking a 500 error.
         MvcResult result = mockMvc.perform(get(HISTORY_URL)
                         .param("sort", "nonExistentField,desc"))
                 .andExpect(status().isBadRequest())

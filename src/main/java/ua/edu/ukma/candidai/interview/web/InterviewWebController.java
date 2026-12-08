@@ -175,6 +175,7 @@ public class InterviewWebController {
         return redirectSuccess(redirectAttributes, "interview.msg.completed", "Interview marked as completed!", locale);
     }
 
+    // Surface business rule violations via flash banner instead of a generic error page
     @ExceptionHandler({InvalidStateTransitionException.class, IllegalArgumentException.class})
     public String handleInterviewActionError(
             RuntimeException ex,
@@ -204,6 +205,7 @@ public class InterviewWebController {
 
     private String resolveErrorRedirect(HttpServletRequest request) {
         String applicationId = request.getParameter("applicationId");
+        // Preserve selected applicationId when scheduling fails so the user stays on the form
         if (INTERVIEWS_PATH.equals(request.getRequestURI())
                 && applicationId != null
                 && !applicationId.isBlank()) {

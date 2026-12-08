@@ -60,6 +60,7 @@ class ApplicationExportBatchJobTest {
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
+        // Isolate generated CSV exports inside JUnit's temporary directory per test run
         registry.add("candidai.batch.export.dir", () -> tempExportDir.toString());
     }
 
@@ -80,6 +81,7 @@ class ApplicationExportBatchJobTest {
                 .appliedAt(Instant.now())
                 .updatedAt(Instant.now())
                 .build());
+        // Seed a blank-name row to exercise the processor's IllegalArgumentException skip policy
         applicationRepository.save(Application.builder()
                 .id(UUID.randomUUID())
                 .vacancyId(vacancyId)

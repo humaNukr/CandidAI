@@ -130,6 +130,7 @@ public class Interview {
         if (newDurationMinutes != null) {
             this.durationMinutes = newDurationMinutes;
         }
+        // Keep existing link and append reschedule history instead of overwriting notes
         if (newMeetingLink != null && !newMeetingLink.isBlank()) {
             this.meetingLink = newMeetingLink;
         }
@@ -139,6 +140,7 @@ public class Interview {
                     : "Reschedule reason: " + reason;
         }
         this.status = InterviewStatus.RESCHEDULED;
+        // Reset reminder flag so the scheduler notifies participants before the new time
         this.reminderSentAt = null;
         this.updatedAt = now;
     }

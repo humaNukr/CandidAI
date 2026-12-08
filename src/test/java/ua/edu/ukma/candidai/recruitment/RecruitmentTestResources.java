@@ -59,6 +59,7 @@ public final class RecruitmentTestResources {
     private RecruitmentTestResources() {
     }
 
+    // RFC 9457 ProblemDetail fixture matching GlobalExceptionHandler's 404 JSON payload
     public static String notFoundProblemDetailJson(UUID id) {
         return """
                 {

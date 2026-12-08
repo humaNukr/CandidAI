@@ -99,6 +99,7 @@ public class AiAnalysisRecord {
 
     @PrePersist
     void prePersist() {
+        // Ensure non-null defaults when entities are persisted directly without builder.
         if (id == null) {
             id = UUID.randomUUID();
         }
@@ -160,6 +161,7 @@ public class AiAnalysisRecord {
     }
 
     private static AiAnalysisStatus mapToAnalysisStatus(ScreeningStatus screeningStatus) {
+        // Screening only produces COMPLETED or FAILED; FALLBACK is reserved for vision analysis.
         if (screeningStatus == ScreeningStatus.COMPLETED) {
             return AiAnalysisStatus.COMPLETED;
         }

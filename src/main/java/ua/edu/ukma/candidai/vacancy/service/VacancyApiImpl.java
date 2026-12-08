@@ -27,6 +27,7 @@ class VacancyApiImpl implements VacancyApi {
             VacancyResponse vacancy = vacancyService.getVacancyById(vacancyId);
             return vacancy.status() == VacancyStatus.OPEN;
         } catch (ResourceNotFoundException e) {
+            // Cross-module callers treat missing or soft-deleted vacancies as closed rather than failing.
             log.debug("Vacancy {} not found when checking if open: {}", vacancyId, e.getMessage());
             return false;
         }
@@ -52,6 +53,7 @@ class VacancyApiImpl implements VacancyApi {
 
     @Override
     public int countActiveVacanciesByCompanyId(UUID companyId) {
+        // Null companyId is valid for unlinked lookups and simply yields zero.
         if (companyId == null) {
             return 0;
         }

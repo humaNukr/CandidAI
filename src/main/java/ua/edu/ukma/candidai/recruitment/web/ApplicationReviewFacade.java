@@ -32,6 +32,7 @@ public class ApplicationReviewFacade {
     private final MessageSource messageSource;
 
     public ApplicationReviewView loadReviewView(UUID applicationId, String reviewerEmail) {
+        // Aggregate application, vacancy, evaluation, and user profiles from module APIs for the review page
         ApplicationResponse application = applicationService.getById(applicationId);
         VacancyDetails vacancy = vacancyApi.getVacancyDetails(application.vacancyId());
         List<InterviewFeedbackResponse> feedbacks = applicationService.getFeedbacks(applicationId);
@@ -62,6 +63,7 @@ public class ApplicationReviewFacade {
     }
 
     public void submitFeedback(UUID applicationId, SubmitInterviewFeedbackForm form, String reviewerEmail) {
+        // Resolve authenticated reviewer's userId when available; falls back to null for unlinked accounts
         UUID interviewerId = resolveInterviewerProfile(reviewerEmail)
                 .map(UserNotificationProfile::userId)
                 .orElse(null);
@@ -107,6 +109,7 @@ public class ApplicationReviewFacade {
     private UpdateApplicationStatusForm buildDefaultStatusForm(
             ApplicationStatus currentStatus,
             List<ApplicationStatus> availableStatuses) {
+        // Fall back to currentStatus in terminal states (HIRED/REJECTED) so Thymeleaf select binding stays non-null
         ApplicationStatus defaultTarget = availableStatuses.isEmpty()
                 ? currentStatus
                 : availableStatuses.getFirst();

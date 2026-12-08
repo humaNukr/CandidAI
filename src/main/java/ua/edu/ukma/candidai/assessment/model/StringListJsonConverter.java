@@ -24,6 +24,7 @@ public class StringListJsonConverter implements AttributeConverter<List<String>,
         try {
             return JSON_MAPPER.writeValueAsString(attribute);
         } catch (Exception ex) {
+            // Fall back to empty JSON array so corrupt or non-serializable lists do not break writes.
             log.warn("Failed to serialize string list to JSON, storing empty array: {}", ex.getMessage());
             return EMPTY_JSON_ARRAY;
         }
@@ -38,6 +39,7 @@ public class StringListJsonConverter implements AttributeConverter<List<String>,
             List<String> parsed = JSON_MAPPER.readValue(dbData, STRING_LIST_TYPE);
             return parsed != null ? List.copyOf(parsed) : List.of();
         } catch (Exception ex) {
+            // Return empty list on malformed legacy JSON rather than failing entity hydration.
             log.warn("Failed to deserialize JSON array from database column: {}", ex.getMessage());
             return List.of();
         }

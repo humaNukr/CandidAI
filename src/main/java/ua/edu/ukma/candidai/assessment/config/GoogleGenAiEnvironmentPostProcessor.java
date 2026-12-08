@@ -17,6 +17,7 @@ public class GoogleGenAiEnvironmentPostProcessor implements EnvironmentPostProce
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
+        // Respect explicit spring.ai.model.chat overrides (e.g., test or local stubs) before applying fallback.
         if (StringUtils.hasText(environment.getProperty(CHAT_MODEL_PROPERTY))) {
             return;
         }
@@ -24,7 +25,9 @@ public class GoogleGenAiEnvironmentPostProcessor implements EnvironmentPostProce
         boolean vertexEnabled = Boolean.parseBoolean(environment.getProperty(VERTEX_AI_PROPERTY, "false"))
                 && StringUtils.hasText(environment.getProperty(PROJECT_ID_PROPERTY));
 
+        // Disable Spring AI auto-config when neither API key nor Vertex AI is set so startup succeeds.
         if (!hasApiKey && !vertexEnabled) {
+            // Add at lowest precedence so any application property or env var still takes priority.
             environment.getPropertySources().addLast(
                     new MapPropertySource("googleGenAiDisabledFallback", Map.of(CHAT_MODEL_PROPERTY, "none"))
             );
@@ -33,6 +36,7 @@ public class GoogleGenAiEnvironmentPostProcessor implements EnvironmentPostProce
 
     @Override
     public int getOrder() {
+        // Run last so ConfigData/profiles/env vars are loaded before checking GenAI credentials.
         return Ordered.LOWEST_PRECEDENCE;
     }
 }

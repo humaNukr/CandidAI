@@ -20,6 +20,7 @@ public class StorageDiagnosticsScheduler {
 
     private final StorageProperties storageProperties;
     private final CommonGenerator commonGenerator;
+    // AtomicReference publishes the latest snapshot lock-free for readers without blocking scheduled probes.
     private final AtomicReference<StorageDiagnosticsSnapshot> latestSnapshot = new AtomicReference<>();
 
     @Scheduled(

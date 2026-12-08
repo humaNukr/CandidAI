@@ -29,6 +29,7 @@ public class TelegramNotificationSender implements NotificationSender {
 
     @Override
     public void send(UserNotificationProfile recipient, String subject, String body) {
+        // Escape dynamic text because Telegram's HTML parse mode rejects unescaped '<', '>', and '&'.
         String formattedText = "<b>" + HtmlUtils.htmlEscape(subject) + "</b>\n\n" + HtmlUtils.htmlEscape(body);
         botClient.sendMessage(recipient.telegramChatId(), formattedText, PARSE_MODE_HTML);
     }

@@ -60,6 +60,7 @@ public class ResumeController {
             throw new IllegalArgumentException("File size exceeds 10MB limit");
         }
 
+        // Parse before storing to reject corrupted or unsupported PDF/DOCX uploads early.
         String extractedText = resumeParsingService.parse(file.getInputStream(), file.getContentType());
         String storedFileName = fileStorageService.storeFile(file);
 
@@ -99,6 +100,7 @@ public class ResumeController {
 
         return ResponseEntity.ok()
                 .contentType(mediaType)
+                // Serve inline so browsers preview the resume rather than forcing a download.
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
                 .body(resource);
     }

@@ -13,6 +13,7 @@ import org.springframework.security.web.firewall.HttpFirewall;
 
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 
+// Loaded before ServletWebSecurityAutoConfiguration so @WebMvcTest slices use a permissive test chain.
 @AutoConfiguration(before = ServletWebSecurityAutoConfiguration.class)
 @EnableWebSecurity
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -27,6 +28,7 @@ public class TestSecurityAutoConfiguration {
                 .build();
     }
 
+    // Allow URL-encoded slashes so MockMvc path-parameter edge-case tests are not blocked by StrictHttpFirewall.
     @Bean
     @ConditionalOnMissingBean(HttpFirewall.class)
     public HttpFirewall httpFirewall() {

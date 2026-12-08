@@ -116,6 +116,7 @@ public class ApplicationController {
             @RequestParam(required = false) UUID vacancyId,
             @RequestParam(required = false, defaultValue = "false") boolean sortByScore
     ) {
+        // Require vacancyId filter; returning empty avoids exposing an unbounded full-table scan
         if (vacancyId != null) {
             return applicationService.getApplicationsByVacancy(vacancyId, sortByScore);
         }

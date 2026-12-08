@@ -82,6 +82,7 @@ public abstract class BrowserTestSupport {
     @AfterEach
     void destroyContext() {
         if (context != null) {
+            // Skip quiet stop when failureArtifactCallback already saved and closed the trace zip.
             if (!tracingSaved) {
                 stopTracingQuietly();
             }

@@ -19,6 +19,7 @@ public class AssessmentConfig {
             Evaluate candidates objectively against job requirements and always respond in the requested format.
             """;
 
+    // Manual Client bean applies custom HTTP timeout when Spring AI auto-config leaves one absent.
     @Bean
     @ConditionalOnMissingBean(Client.class)
     @ConditionalOnProperty(name = "spring.ai.model.chat", havingValue = "google-genai", matchIfMissing = true)
@@ -33,6 +34,7 @@ public class AssessmentConfig {
                 .build();
     }
 
+    // Stub ChatModel used when spring.ai.model.chat=none so services can trigger fallback handling.
     @Bean
     @ConditionalOnProperty(name = "spring.ai.model.chat", havingValue = "none")
     public ChatModel unavailableChatModel() {

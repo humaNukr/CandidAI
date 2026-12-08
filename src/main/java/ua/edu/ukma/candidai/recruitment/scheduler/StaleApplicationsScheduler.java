@@ -20,6 +20,7 @@ import ua.edu.ukma.candidai.recruitment.repository.ApplicationRepository;
 @RequiredArgsConstructor
 public class StaleApplicationsScheduler {
 
+    // Only early-stage applications auto-close; candidates in INTERVIEW or OFFER require explicit decisions
     private static final List<ApplicationStatus> STALE_ELIGIBLE_STATUSES = List.of(
             ApplicationStatus.APPLIED,
             ApplicationStatus.SCREENING

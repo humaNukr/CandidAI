@@ -108,6 +108,7 @@ class AuditAspectIntegrationTest {
                 .isInstanceOf(InvalidStateTransitionException.class)
                 .hasMessage(INVALID_INITIAL_STATUS_ERROR);
 
+        // Query via JdbcClient directly to bypass Hibernate L1 cache and verify outer rollback vs audit commit.
         Long skillCount = jdbcClient.sql("SELECT COUNT(*) FROM skills WHERE name = :name")
                 .param("name", ROLLBACK_PROBE_SKILL)
                 .query(Long.class)
@@ -269,6 +270,7 @@ class AuditAspectIntegrationTest {
         authenticateSeedUser(SEED_RECRUITER_ID);
         setMdc("trace-overload-01", "10.0.0.77");
 
+        // Calls the 4-arg overload through the proxy directly so AOP advice is not bypassed by self-invocation.
         applicationService.updateStatus(
                 application.id(),
                 ApplicationStatus.INTERVIEW,
@@ -332,6 +334,7 @@ class AuditAspectIntegrationTest {
         MDC.put(TraceIdFilter.CLIENT_IP_MDC_KEY, clientIp);
     }
 
+    // Wait for async AI screening listener to finish before transitioning status in subsequent steps.
     private void awaitApplicationScreening(UUID applicationId) {
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             String status = jdbcClient.sql("SELECT status FROM applications WHERE id = :id")

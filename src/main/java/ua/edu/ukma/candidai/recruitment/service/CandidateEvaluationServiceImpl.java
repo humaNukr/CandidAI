@@ -45,6 +45,7 @@ public class CandidateEvaluationServiceImpl implements CandidateEvaluationServic
         log.debug("Retrieved {} interview feedbacks for application id: {}", feedbacks.size(), id);
         List<InterviewFeedbackResponse> feedbackResponses = applicationMapper.toFeedbackResponseList(feedbacks);
 
+        // Select hiring-bar strategy dynamically based on the vacancy's job category via module API
         JobCategory category = vacancyApi.getVacancyCategory(application.getVacancyId());
         log.debug("Matching candidate evaluation strategy for category: {}", category);
         CandidateEvaluationStrategy strategy = evaluationStrategies.stream()

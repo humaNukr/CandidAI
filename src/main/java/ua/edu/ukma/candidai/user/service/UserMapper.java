@@ -19,6 +19,7 @@ interface UserMapper {
     @Mapping(target = "userId", source = "id")
     UserNotificationProfile toNotificationProfile(User user);
 
+    // Ignore nulls for partial PATCH updates and block changes to immutable/privileged fields.
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)

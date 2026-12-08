@@ -33,6 +33,7 @@ public class DefaultResumeContentExtractor implements ResumeContentExtractor {
             return parsedText;
         }
 
+        // Provide baseline profile text so AI screening still works when storage lacks the file.
         return generateFallbackSummary(candidateName, resumeUrl);
     }
 

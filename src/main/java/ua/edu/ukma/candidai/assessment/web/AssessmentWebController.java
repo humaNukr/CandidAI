@@ -55,6 +55,7 @@ public class AssessmentWebController {
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable,
             Model model) {
+        // Web UI filters by status only (contentType=null) and shows all analysis types.
         Page<AiAnalysisHistoryItem> historyPage = assessmentService.getAnalysisHistory(status, null, pageable);
         model.addAttribute("historyPage", historyPage);
         model.addAttribute("selectedStatus", status);
@@ -68,6 +69,7 @@ public class AssessmentWebController {
             BindingResult bindingResult,
             RedirectAttributes redirectAttributes,
             Locale locale) {
+        // Surface first @ValidImageFile error via flash redirect instead of rendering a 400 page.
         if (bindingResult.hasErrors()) {
             String errorMsg = bindingResult.getAllErrors().stream()
                     .findFirst()
@@ -78,6 +80,7 @@ public class AssessmentWebController {
             return REDIRECT_ASSESSMENTS;
         }
 
+        // Standalone recruiter upload: no applicationId, vacancyId, or custom prompt context.
         DocumentAnalysisResult result = documentVisionAnalysisService.analyzeDocument(
                 uploadForm.file(), null, null, null);
         return redirectSuccess(
@@ -104,6 +107,7 @@ public class AssessmentWebController {
         );
     }
 
+    // Catch UncheckedIOException from MultipartFile reads and redirect with localized flash error.
     @ExceptionHandler(UncheckedIOException.class)
     public String handleIoError(UncheckedIOException ex, RedirectAttributes redirectAttributes, Locale locale) {
         log.warn("Failed to read uploaded document image: {}", ex.getMessage());

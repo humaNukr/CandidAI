@@ -10,6 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 import ua.edu.ukma.candidai.notification.config.NotificationProperties;
 
 @Service
+// Polling bean is only registered when Telegram integration is explicitly enabled.
 @ConditionalOnProperty(prefix = "notification.telegram", name = "enabled", havingValue = "true")
 @Slf4j
 public class TelegramPollingService {
@@ -57,6 +58,7 @@ public class TelegramPollingService {
                 processUpdates(root.path("result"));
             }
         } catch (Exception e) {
+            // Catch all exceptions so transient network or JSON errors do not stop future scheduled polls.
             log.error("Failed to poll Telegram updates: {}", e.getMessage(), e);
         }
     }
@@ -66,6 +68,7 @@ public class TelegramPollingService {
             return;
         }
         for (JsonNode update : updates) {
+            // Advance offset before handling so a failing command never replays in an infinite loop.
             offsetHolder.setOffset(update.path("update_id").asLong() + 1);
 
             JsonNode message = update.path("message");

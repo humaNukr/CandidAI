@@ -16,6 +16,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
+// Run before Spring Security and other filters so all request logs and errors carry traceId.
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class TraceIdFilter extends OncePerRequestFilter {
 
@@ -25,6 +26,7 @@ public class TraceIdFilter extends OncePerRequestFilter {
     public static final String CLIENT_IP_MDC_KEY = "clientIp";
     private static final int MAX_TRACE_ID_LENGTH = 64;
 
+    // Re-apply MDC on async dispatches so streaming/async threads retain trace correlation.
     @Override
     protected boolean shouldNotFilterAsyncDispatch() {
         return false;
@@ -41,6 +43,7 @@ public class TraceIdFilter extends OncePerRequestFilter {
         MDC.put(CLIENT_IP_MDC_KEY, clientIp != null ? clientIp : "UNKNOWN");
         response.setHeader(TRACE_ID_HEADER, traceId);
 
+        // Always clear MDC keys in finally to prevent traceId/IP leakage across pooled threads.
         try {
             log.info("Processing HTTP request [{} {}] from IP [{}] (traceId={})",
                     request.getMethod(), request.getRequestURI(), clientIp, traceId);
@@ -51,6 +54,7 @@ public class TraceIdFilter extends OncePerRequestFilter {
         }
     }
 
+    // Precedence: X-Trace-Id -> X-Request-ID -> freshly generated UUID.
     private String resolveTraceId(HttpServletRequest request) {
         String traceId = sanitizeTraceId(request.getHeader(TRACE_ID_HEADER));
         if (traceId != null) {
@@ -70,6 +74,7 @@ public class TraceIdFilter extends OncePerRequestFilter {
             return null;
         }
 
+        // Strip CR/LF and non-identifier characters to block log forging and header injection.
         String sanitized = rawHeader.replaceAll("[^a-zA-Z0-9_-]", "").trim();
         if (sanitized.isEmpty()) {
             return null;

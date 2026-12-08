@@ -57,16 +57,19 @@ interface ApplicationReviewMapper {
     }
 
     default boolean canSubmitFeedback(ApplicationResponse app) {
+        // UI gate matching service rule: feedback can only be submitted while in INTERVIEW
         return app != null && app.status() == ApplicationStatus.INTERVIEW;
     }
 
     default boolean canScheduleInterview(ApplicationResponse app) {
+        // Allow scheduling during SCREENING (before transition) as well as active INTERVIEW rounds
         return app != null
                 && (app.status() == ApplicationStatus.SCREENING || app.status() == ApplicationStatus.INTERVIEW);
     }
 
     @Named("trimToNull")
     default String trimToNull(String value) {
+        // Normalize whitespace-only form inputs to null before sending to ApplicationService
         if (value == null) {
             return null;
         }

@@ -49,6 +49,7 @@ public class VacancyWebController {
     private final VacancyService vacancyService;
     private final UserApi userApi;
     private final MessageSource messageSource;
+    // Optional lookup avoids hard coupling when the candidate/application module is absent in tests.
     private final Optional<CandidateApplicationLookup> candidateApplicationLookup;
 
     @GetMapping
@@ -62,6 +63,7 @@ public class VacancyWebController {
     ) {
         Page<VacancyResponse> vacancies = vacancyService.getAllVacancies(status, category, pageable);
 
+        // Enrich the listing with application statuses for the logged-in user to render Applied badges.
         if (authentication != null && authentication.isAuthenticated()) {
             userApi.getUserNotificationProfileByEmail(authentication.getName())
                     .ifPresent(profile -> {
@@ -80,6 +82,7 @@ public class VacancyWebController {
         model.addAttribute("categories", JobCategory.values());
         model.addAttribute("views", VacancyView.values());
 
+        // View enum restricts template selection to known names, preventing template injection (SSTI).
         return switch (view) {
             case CARDS -> "vacancies/cards";
             case TABLE -> "vacancies/list";
@@ -88,6 +91,7 @@ public class VacancyWebController {
 
     @GetMapping("/{id}")
     public String showVacancy(@PathVariable String id) {
+        // Validate UUID syntax and existence (404 on invalid/missing) before redirecting to the list.
         UUID uuid;
         try {
             uuid = UUID.fromString(id);
@@ -120,11 +124,13 @@ public class VacancyWebController {
             Model model
     ) {
         if (bindingResult.hasErrors()) {
+            // Return HTTP 422 on validation errors so HTMX/Thymeleaf renders field errors in place.
             response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
             populateReferenceData(model);
             return "vacancies/create-form";
         }
 
+        // Derive authorId from the authenticated user's profile rather than trusting a form field.
         UUID authorId = Optional.ofNullable(authentication)
                 .map(Authentication::getName)
                 .flatMap(userApi::getUserNotificationProfileByEmail)
@@ -147,8 +153,10 @@ public class VacancyWebController {
                     locale
             );
             redirectAttributes.addFlashAttribute("successMessage", successMessage);
+            // Post-Redirect-Get pattern prevents duplicate form submissions on browser refresh.
             return "redirect:/vacancies";
         } catch (DuplicateResourceException ex) {
+            // Map duplicate active title conflicts back to the title field with an i18n message.
             String duplicateMessage = messageSource.getMessage(
                     "vacancies.form.title.duplicate",
                     null,

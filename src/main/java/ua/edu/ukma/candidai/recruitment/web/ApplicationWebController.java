@@ -60,6 +60,7 @@ public class ApplicationWebController {
             if (profileOpt.isPresent()) {
                 UserNotificationProfile profile = profileOpt.get();
                 candidateName = profile.fullName() != null ? profile.fullName() : "";
+                // Reuse the apply form as edit mode if the candidate already applied to this vacancy
                 Optional<ApplicationResponse> existingOpt = applicationService.findCandidateApplication(
                         vacancyId, profile.userId()
                 );
@@ -73,6 +74,7 @@ public class ApplicationWebController {
                     ));
                     model.addAttribute("isEdit", true);
                     model.addAttribute("applicationStatus", existing.status().name());
+                    // Lock form inputs in UI once the application advances past APPLIED
                     model.addAttribute("canEdit", existing.status() == ApplicationStatus.APPLIED);
                     return "applications/apply-form";
                 }
@@ -131,6 +133,7 @@ public class ApplicationWebController {
 
         if (existingOpt.isPresent()) {
             ApplicationResponse existing = existingOpt.get();
+            // Reject edits once screening has started even if the form POST was submitted directly
             if (existing.status() != ApplicationStatus.APPLIED) {
                 String lockedMessage = messageSource.getMessage(
                         "application.apply.locked",
@@ -163,6 +166,7 @@ public class ApplicationWebController {
             redirectAttributes.addFlashAttribute("successMessage", successMessage);
             return "redirect:/vacancies";
         } catch (DuplicateResourceException ex) {
+            // Handle concurrent duplicate submits (e.g., double-click or race with another email match)
             log.warn("Application duplicate submission for vacancy {}: {}", vacancyId, ex.getMessage());
             String duplicateMessage = messageSource.getMessage(
                     "application.apply.duplicate",

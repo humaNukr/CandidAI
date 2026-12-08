@@ -39,6 +39,7 @@ public class InterviewReminderScheduler {
             fixedDelayString = "${candidai.scheduler.interview-reminder.fixed-delay-minutes:30}",
             timeUnit = TimeUnit.MINUTES
     )
+    // Distributed lock ensures only one app replica sends reminders per interval
     @SchedulerLock(name = "InterviewReminderJob", lockAtLeastFor = "PT30S", lockAtMostFor = "PT5M")
     @Transactional
     public void sendUpcomingInterviewReminders() {
@@ -52,6 +53,7 @@ public class InterviewReminderScheduler {
                         windowEnd
                 );
 
+        // Mark reminderSentAt in the same transaction to prevent duplicate notifications
         for (Interview interview : upcomingInterviews) {
             interview.markReminderSent(now);
             eventPublisher.publishEvent(new InterviewReminderEvent(

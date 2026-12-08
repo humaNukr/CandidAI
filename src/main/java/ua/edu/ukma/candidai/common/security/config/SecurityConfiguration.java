@@ -23,6 +23,7 @@ import ua.edu.ukma.candidai.common.security.jwt.JwtValidatorService;
 @EnableWebSecurity
 public class SecurityConfiguration {
 
+    // Precedes OpenAPI (3) and Web (4) chains so /api/** always uses stateless JWT + ProblemDetail.
     public static final int CHAIN_ORDER = 2;
 
     @Bean
@@ -34,6 +35,7 @@ public class SecurityConfiguration {
             AuthenticationEntryPoint authEntryPoint,
             AccessDeniedHandler accessDeniedHandler) throws Exception {
 
+        // Instantiate directly instead of @Component so JwtAuthenticationFilter only runs on /api/**.
         JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(
                 jwtValidatorService,
                 userDetailsService,
@@ -42,6 +44,7 @@ public class SecurityConfiguration {
 
         return http
                 .securityMatcher("/api/**")
+                // Stateless Bearer auth is immune to browser CSRF; enable CSRF only on cookie-based Web chain.
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session

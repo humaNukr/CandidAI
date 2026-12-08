@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static ua.edu.ukma.candidai.company.CompanyTestResources.*;
 
 @WebMvcTest(CompanyWebController.class)
+// Import method security and web exception advice because @WebMvcTest excludes them by default.
 @Import({MethodSecurityConfiguration.class, TestSecurityConfiguration.class, WebExceptionAdvice.class})
 class CompanyWebControllerTest {
 
@@ -47,6 +48,7 @@ class CompanyWebControllerTest {
                 .andExpect(model().attributeExists("companies", "companyForm"));
     }
 
+    // Verify an existing flash companyForm is kept intact alongside a name filter query.
     @Test
     @WithMockUser(roles = "CANDIDATE")
     @DisplayName("GET /companies?name=Tech - should pass search filter and preserve pre-existing companyForm")
