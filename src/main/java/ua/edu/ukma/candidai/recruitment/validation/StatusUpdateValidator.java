@@ -4,12 +4,11 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import ua.edu.ukma.candidai.common.util.ValidationUtils;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
-import ua.edu.ukma.candidai.recruitment.dto.request.UpdateApplicationStatusRequest;
 
-public class StatusUpdateValidator implements ConstraintValidator<ValidStatusUpdate, UpdateApplicationStatusRequest> {
+public class StatusUpdateValidator implements ConstraintValidator<ValidStatusUpdate, HasStatusUpdate> {
 
     @Override
-    public boolean isValid(UpdateApplicationStatusRequest request, ConstraintValidatorContext context) {
+    public boolean isValid(HasStatusUpdate request, ConstraintValidatorContext context) {
         if (request == null || request.status() == null) {
             return true;
         }
@@ -17,7 +16,7 @@ public class StatusUpdateValidator implements ConstraintValidator<ValidStatusUpd
         if (request.status() == ApplicationStatus.REJECTED
                 && (request.comment() == null || request.comment().trim().isEmpty())) {
             ValidationUtils.addViolation(
-                    "Comment is required when status is REJECTED",
+                    context.getDefaultConstraintMessageTemplate(),
                     "comment",
                     context
             );

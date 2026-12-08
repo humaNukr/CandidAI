@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{interview.reschedule.title})}">
+    <title>Перенесення співбесіди - CandidAI</title>
+</head>
+<body class="bg-light">
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="container pb-5 form-container-narrow">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h4 class="mb-1" th:text="#{interview.reschedule.heading}">Перенесення співбесіди</h4>
+            <p class="text-muted small mb-0" th:text="${interview.interviewerName} + ' — ' + ${interview.type}">
+                Interviewer
+            </p>
+        </div>
+        <div class="card-body p-4">
+            <form th:action="@{/interviews/{id}/reschedule(id=${interview.id})}"
+                  th:object="${form}"
+                  method="post"
+                  novalidate>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="newScheduledAt" class="form-label fw-semibold"
+                               th:text="#{interview.reschedule.newScheduledAt}">Нова дата та час</label>
+                        <input id="newScheduledAt" type="datetime-local" th:field="*{newScheduledAt}"
+                               class="form-control" th:errorclass="is-invalid">
+                        <div class="invalid-feedback"
+                             th:if="${#fields.hasErrors('newScheduledAt')}"
+                             th:errors="*{newScheduledAt}">Error</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="durationMinutes" class="form-label fw-semibold"
+                               th:text="#{interview.form.durationMinutes}">Тривалість (хвилин)</label>
+                        <input id="durationMinutes" type="number" min="1" th:field="*{durationMinutes}"
+                               class="form-control" th:errorclass="is-invalid">
+                        <div class="invalid-feedback"
+                             th:if="${#fields.hasErrors('durationMinutes')}"
+                             th:errors="*{durationMinutes}">Error</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="meetingLink" class="form-label fw-semibold"
+                           th:text="#{interview.form.meetingLink}">Посилання на онлайн-зустріч</label>
+                    <input id="meetingLink" type="url" th:field="*{meetingLink}"
+                           class="form-control" th:errorclass="is-invalid">
+                    <div class="invalid-feedback"
+                         th:if="${#fields.hasErrors('meetingLink')}"
+                         th:errors="*{meetingLink}">Error</div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="reason" class="form-label fw-semibold"
+                           th:text="#{interview.reschedule.reason}">Причина перенесення</label>
+                    <textarea id="reason" rows="3" th:field="*{reason}" class="form-control"></textarea>
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <a th:href="@{/interviews}" class="btn btn-outline-secondary"
+                       th:text="#{interview.btn.backToList}">До списку співбесід</a>
+                    <button type="submit" class="btn btn-primary" th:text="#{interview.reschedule.submit}">
+                        Зберегти новий час
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

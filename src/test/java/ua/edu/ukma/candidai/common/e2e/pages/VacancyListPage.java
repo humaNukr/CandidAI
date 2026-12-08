@@ -17,7 +17,7 @@ public class VacancyListPage {
     }
 
     public Locator createVacancyLink() {
-        return page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("+ Створити вакансію"));
+        return page.locator("#btn-add-vacancy");
     }
 
     public void clickCreateVacancy() {

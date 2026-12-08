@@ -1,0 +1,7 @@
+interview_feedbacks:
+  - application_id: "00000000-0000-0000-0000-000000000001"
+    interviewer_id: "a0000000-0000-0000-0000-000000000001"
+    interviewer_name: "Alex Lead"
+    technical_score: 4
+    decision: "HIRE"
+    notes: "Strong skills"

@@ -137,33 +137,16 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     @Transactional
     public InterviewFeedbackResponse submitFeedback(UUID id, SubmitInterviewFeedbackRequest request) {
-        Application application = findApplicationOrThrow(id);
+        return performSubmitFeedback(id, request, null);
+    }
 
-        if (!application.isInInterview()) {
-            log.warn("Cannot submit interview feedback for application {} in status {}", id, application.getStatus());
-            throw new InvalidStateTransitionException(
-                    "Cannot submit interview feedback for application " + id + " in status " + application.getStatus()
-            );
-        }
-
-        UUID feedbackId = commonGenerator.uuid();
-        Instant now = commonGenerator.now();
-
-        InterviewFeedback feedback = InterviewFeedback.builder()
-                .id(feedbackId)
-                .application(application)
-                .interviewerName(request.interviewerName())
-                .technicalScore(request.technicalScore())
-                .notes(request.notes())
-                .decision(request.decision())
-                .createdAt(now)
-                .build();
-
-        InterviewFeedback saved = feedbackRepository.save(feedback);
-        application.addFeedback(saved);
-        log.info("Saved interview feedback {} for application {}: decision={}, score={}",
-                saved.getId(), id, saved.getDecision(), saved.getTechnicalScore());
-        return applicationMapper.toResponse(saved);
+    @Override
+    @Transactional
+    public InterviewFeedbackResponse submitFeedback(
+            UUID id,
+            SubmitInterviewFeedbackRequest request,
+            UUID interviewerId) {
+        return performSubmitFeedback(id, request, interviewerId);
     }
 
     @Override
@@ -201,6 +184,48 @@ public class ApplicationServiceImpl implements ApplicationService {
                     .toList();
         }
         return applications;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ApplicationResponse> getApplicationsByCandidate(UUID candidateId) {
+        return applicationRepository.findByCandidateId(candidateId).stream()
+                .map(applicationMapper::toResponse)
+                .toList();
+    }
+
+    private InterviewFeedbackResponse performSubmitFeedback(
+            UUID id,
+            SubmitInterviewFeedbackRequest request,
+            UUID interviewerId) {
+        Application application = findApplicationOrThrow(id);
+
+        if (!application.isInInterview()) {
+            log.warn("Cannot submit interview feedback for application {} in status {}", id, application.getStatus());
+            throw new InvalidStateTransitionException(
+                    "Cannot submit interview feedback for application " + id + " in status " + application.getStatus()
+            );
+        }
+
+        UUID feedbackId = commonGenerator.uuid();
+        Instant now = commonGenerator.now();
+
+        InterviewFeedback feedback = InterviewFeedback.builder()
+                .id(feedbackId)
+                .application(application)
+                .interviewerId(interviewerId)
+                .interviewerName(request.interviewerName())
+                .technicalScore(request.technicalScore())
+                .notes(request.notes())
+                .decision(request.decision())
+                .createdAt(now)
+                .build();
+
+        InterviewFeedback saved = feedbackRepository.save(feedback);
+        application.addFeedback(saved);
+        log.info("Saved interview feedback {} for application {}: decision={}, score={}",
+                saved.getId(), id, saved.getDecision(), saved.getTechnicalScore());
+        return applicationMapper.toResponse(saved);
     }
 
     private ApplicationResponse performUpdateStatus(UUID id, UpdateApplicationStatusRequest request) {
