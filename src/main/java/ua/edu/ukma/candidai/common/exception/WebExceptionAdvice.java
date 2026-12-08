@@ -1,7 +1,9 @@
 package ua.edu.ukma.candidai.common.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -11,7 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.util.UUID;
+
 @Slf4j
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 @ControllerAdvice
 public class WebExceptionAdvice {
 
@@ -29,7 +34,8 @@ public class WebExceptionAdvice {
             MethodArgumentTypeMismatchException ex,
             HandlerMethod handlerMethod,
             Model model) throws MethodArgumentTypeMismatchException {
-        if (AnnotatedElementUtils.hasAnnotation(handlerMethod.getBeanType(), RestController.class)) {
+        if (AnnotatedElementUtils.hasAnnotation(handlerMethod.getBeanType(), RestController.class)
+                || !UUID.class.equals(ex.getRequiredType())) {
             throw ex;
         }
         log.warn("Invalid path or query parameter '{}': {}", ex.getName(), ex.getMessage());
