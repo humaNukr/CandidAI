@@ -3,6 +3,7 @@ package ua.edu.ukma.candidai.recruitment.batch;
 import lombok.RequiredArgsConstructor;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
@@ -26,11 +27,11 @@ public class BatchJobService {
     private final CommonGenerator commonGenerator;
 
     @AuditAction(action = "LAUNCH_BATCH_EXPORT", description = "Launch application report export batch job")
-    public BatchJobExecutionResponse launchApplicationExport(ApplicationStatus status) throws Exception {
+    public BatchJobExecutionResponse launchApplicationExport(ApplicationStatus status) {
         return startExportJob(status, MANUAL_EXPORT_PREFIX);
     }
 
-    public BatchJobExecutionResponse launchScheduledApplicationExport() throws Exception {
+    public BatchJobExecutionResponse launchScheduledApplicationExport() {
         return startExportJob(null, SCHEDULED_EXPORT_PREFIX);
     }
 
@@ -42,7 +43,7 @@ public class BatchJobService {
         return BatchJobExecutionResponse.from(execution);
     }
 
-    private BatchJobExecutionResponse startExportJob(ApplicationStatus status, String filePrefix) throws Exception {
+    private BatchJobExecutionResponse startExportJob(ApplicationStatus status, String filePrefix) {
         long requestedAt = commonGenerator.now().toEpochMilli();
         String outputFile = filePrefix + requestedAt + ".csv";
         JobParametersBuilder paramsBuilder = new JobParametersBuilder()
@@ -52,7 +53,11 @@ public class BatchJobService {
             paramsBuilder.addString("status", status.name());
         }
         JobParameters jobParameters = paramsBuilder.toJobParameters();
-        JobExecution execution = jobOperator.start(applicationExportJob, jobParameters);
-        return BatchJobExecutionResponse.from(execution);
+        try {
+            JobExecution execution = jobOperator.start(applicationExportJob, jobParameters);
+            return BatchJobExecutionResponse.from(execution);
+        } catch (JobExecutionException ex) {
+            throw new IllegalStateException("Failed to launch application export job: " + ex.getMessage(), ex);
+        }
     }
 }

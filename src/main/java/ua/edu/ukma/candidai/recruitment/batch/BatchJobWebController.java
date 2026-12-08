@@ -2,7 +2,6 @@ package ua.edu.ukma.candidai.recruitment.batch;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.context.MessageSource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -45,7 +44,7 @@ public class BatchJobWebController {
     public String launchExport(
             @RequestParam(required = false) ApplicationStatus status,
             RedirectAttributes redirectAttributes,
-            Locale locale) throws Exception {
+            Locale locale) {
         BatchJobExecutionResponse execution = batchJobService.launchApplicationExport(status);
         String successMsg = messageSource.getMessage(
                 "batch.msg.started",
@@ -57,8 +56,8 @@ public class BatchJobWebController {
         return REDIRECT_BATCH + "?executionId=" + execution.executionId();
     }
 
-    @ExceptionHandler(JobExecutionException.class)
-    public String handleJobExecutionError(JobExecutionException ex, RedirectAttributes redirectAttributes) {
+    @ExceptionHandler(IllegalStateException.class)
+    public String handleJobExecutionError(IllegalStateException ex, RedirectAttributes redirectAttributes) {
         log.warn("Failed to launch batch job: {}", ex.getMessage());
         redirectAttributes.addFlashAttribute(FLASH_ERROR, ex.getMessage());
         return REDIRECT_BATCH;

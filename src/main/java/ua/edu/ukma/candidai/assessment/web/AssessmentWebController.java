@@ -29,7 +29,7 @@ import ua.edu.ukma.candidai.assessment.service.AssessmentService;
 import ua.edu.ukma.candidai.assessment.service.DocumentVisionAnalysisService;
 import ua.edu.ukma.candidai.assessment.web.dto.AnalyzeDocumentForm;
 
-import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -67,7 +67,7 @@ public class AssessmentWebController {
             @Valid @ModelAttribute AnalyzeDocumentForm uploadForm,
             BindingResult bindingResult,
             RedirectAttributes redirectAttributes,
-            Locale locale) throws IOException {
+            Locale locale) {
         if (bindingResult.hasErrors()) {
             String errorMsg = bindingResult.getAllErrors().stream()
                     .findFirst()
@@ -104,8 +104,8 @@ public class AssessmentWebController {
         );
     }
 
-    @ExceptionHandler(IOException.class)
-    public String handleIoError(IOException ex, RedirectAttributes redirectAttributes, Locale locale) {
+    @ExceptionHandler(UncheckedIOException.class)
+    public String handleIoError(UncheckedIOException ex, RedirectAttributes redirectAttributes, Locale locale) {
         log.warn("Failed to read uploaded document image: {}", ex.getMessage());
         redirectAttributes.addFlashAttribute(
                 FLASH_ERROR,

@@ -2,7 +2,6 @@ package ua.edu.ukma.candidai.recruitment.batch;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -118,7 +117,7 @@ class BatchJobWebControllerTest {
     @DisplayName("POST /admin/batch/application-export - job failure should redirect with errorMessage")
     void givenBatchFailure_launchExport_shouldRedirectWithErrorMessage() throws Exception {
         when(batchJobService.launchApplicationExport(any()))
-                .thenThrow(new JobExecutionException("Job instance already running"));
+                .thenThrow(new IllegalStateException("Job instance already running"));
 
         mockMvc.perform(post(EXPORT_URL).with(csrf()))
                 .andExpect(status().is3xxRedirection())

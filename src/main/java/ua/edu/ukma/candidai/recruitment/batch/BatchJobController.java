@@ -35,7 +35,7 @@ public class BatchJobController {
             @ApiResponse(responseCode = "403", description = "Access denied")
     })
     public ResponseEntity<BatchJobExecutionResponse> launchApplicationExport(
-            @RequestParam(required = false) ApplicationStatus status) throws Exception {
+            @RequestParam(required = false) ApplicationStatus status) {
         return ResponseEntity.ok(batchJobService.launchApplicationExport(status));
     }
 

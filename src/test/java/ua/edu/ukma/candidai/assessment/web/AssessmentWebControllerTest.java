@@ -18,6 +18,7 @@ import ua.edu.ukma.candidai.common.config.TestSecurityConfiguration;
 import ua.edu.ukma.candidai.common.exception.WebExceptionAdvice;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
@@ -129,7 +130,7 @@ class AssessmentWebControllerTest {
     @DisplayName("POST /assessments/analyze-document - IOException should be handled by @ExceptionHandler")
     void givenIoFailure_analyzeDocument_shouldRedirectWithErrorMessage() throws Exception {
         when(documentVisionAnalysisService.analyzeDocument(any(), isNull(), isNull(), isNull()))
-                .thenThrow(new IOException("Stream closed"));
+                .thenThrow(new UncheckedIOException(new IOException("Stream closed")));
 
         mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL)
                         .file(aValidPngFile())
