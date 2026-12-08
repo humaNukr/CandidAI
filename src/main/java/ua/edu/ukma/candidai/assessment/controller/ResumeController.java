@@ -22,10 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import ua.edu.ukma.candidai.assessment.dto.UploadResumeResponse;
-import ua.edu.ukma.candidai.assessment.service.parser.ResumeParsingService;
-import ua.edu.ukma.candidai.common.storage.FileStorageService;
-
-import java.io.IOException;
+import ua.edu.ukma.candidai.assessment.service.ResumeService;
 
 @Tag(name = "Assessments", description = "AI Candidate resume screening and assessment operations")
 @Slf4j
@@ -34,11 +31,7 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class ResumeController {
 
-    private static final long MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
-    private static final int PREVIEW_LENGTH = 300;
-
-    private final FileStorageService fileStorageService;
-    private final ResumeParsingService resumeParsingService;
+    private final ResumeService resumeService;
 
     @Operation(summary = "Upload candidate resume", description = "Uploads and parses PDF/DOCX resume file")
     @ApiResponses({
@@ -48,37 +41,10 @@ public class ResumeController {
     })
     @PreAuthorize("hasAnyRole('CANDIDATE', 'RECRUITER', 'ADMIN')")
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<UploadResumeResponse> uploadResume(@RequestParam("file") MultipartFile file)
-            throws IOException {
+    public ResponseEntity<UploadResumeResponse> uploadResume(@RequestParam("file") MultipartFile file) {
         log.info("Received resume upload request: originalName={}, size={} bytes, contentType={}",
                 file.getOriginalFilename(), file.getSize(), file.getContentType());
-
-        if (file.isEmpty()) {
-            throw new IllegalArgumentException("Cannot upload empty file");
-        }
-        if (file.getSize() > MAX_FILE_SIZE_BYTES) {
-            throw new IllegalArgumentException("File size exceeds 10MB limit");
-        }
-
-        // Parse before storing to reject corrupted or unsupported PDF/DOCX uploads early.
-        String extractedText = resumeParsingService.parse(file.getInputStream(), file.getContentType());
-        String storedFileName = fileStorageService.storeFile(file);
-
-        String preview = extractedText.length() > PREVIEW_LENGTH
-                ? extractedText.substring(0, PREVIEW_LENGTH) + "..."
-                : extractedText;
-
-        String fileUrl = "/api/v1/resumes/download/" + storedFileName;
-
-        UploadResumeResponse response = new UploadResumeResponse(
-                storedFileName,
-                fileUrl,
-                file.getContentType(),
-                file.getSize(),
-                preview
-        );
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(resumeService.upload(file));
     }
 
     @Operation(summary = "Download candidate resume", description = "Downloads stored candidate resume file")
@@ -91,17 +57,12 @@ public class ResumeController {
     @GetMapping("/download/{fileName}")
     public ResponseEntity<Resource> downloadResume(@PathVariable String fileName) {
         log.info("Received resume download request for file: {}", fileName);
-        Resource resource = fileStorageService.loadFileAsResource(fileName);
-
-        MediaType mediaType = fileName.endsWith(".docx")
-                ? MediaType.parseMediaType(
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-                : MediaType.APPLICATION_PDF;
-
+        ResumeService.ResumeFile file = resumeService.load(fileName);
         return ResponseEntity.ok()
-                .contentType(mediaType)
+                .contentType(file.mediaType())
                 // Serve inline so browsers preview the resume rather than forcing a download.
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
-                .body(resource);
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"" + file.resource().getFilename() + "\"")
+                .body(file.resource());
     }
 }

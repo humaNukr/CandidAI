@@ -7,7 +7,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
-import ua.edu.ukma.candidai.notification.config.NotificationProperties;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.verify;
@@ -27,7 +26,6 @@ import static ua.edu.ukma.candidai.notification.NotificationTestResources.TELEGR
 import static ua.edu.ukma.candidai.notification.NotificationTestResources.TELEGRAM_UPDATES_WITH_BLANK_CHAT_JSON;
 import static ua.edu.ukma.candidai.notification.NotificationTestResources.createObjectMapper;
 import static ua.edu.ukma.candidai.notification.NotificationTestResources.sampleNetworkException;
-import static ua.edu.ukma.candidai.notification.NotificationTestResources.sampleNotificationProperties;
 
 @ExtendWith(MockitoExtension.class)
 class TelegramPollingServiceTest {
@@ -42,9 +40,10 @@ class TelegramPollingServiceTest {
 
     @BeforeEach
     void setUp() {
-        NotificationProperties properties = sampleNotificationProperties();
         ObjectMapper objectMapper = createObjectMapper();
-        pollingService = new TelegramPollingService(properties, botClient, commandHandler, objectMapper);
+        pollingService = new TelegramPollingService(
+                botClient, commandHandler, objectMapper, new TelegramOffsetHolder()
+        );
     }
 
     @Test

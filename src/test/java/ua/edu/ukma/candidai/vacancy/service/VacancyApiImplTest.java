@@ -89,7 +89,7 @@ class VacancyApiImplTest {
     @DisplayName("countActiveVacanciesByCompanyId should return count from repository")
     void givenCompanyId_countActiveVacanciesByCompanyId_shouldReturnCount() {
         UUID companyId = UUID.randomUUID();
-        when(vacancyRepository.countByCompanyIdAndStatus(companyId, VacancyStatus.OPEN)).thenReturn(3L);
+        when(vacancyRepository.countByCompanyIdAndStatusAndDeletedFalse(companyId, VacancyStatus.OPEN)).thenReturn(3L);
 
         int actual = vacancyApi.countActiveVacanciesByCompanyId(companyId);
 

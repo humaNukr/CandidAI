@@ -25,7 +25,9 @@ import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -157,6 +159,37 @@ public class InterviewServiceImpl implements InterviewService {
     @Transactional(readOnly = true)
     public List<InterviewResponse> getInterviewsByStatus(InterviewStatus status) {
         return interviewRepository.findByStatus(status).stream()
+                .map(InterviewResponse::from)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<InterviewResponse> searchInterviews(UUID applicationId, UUID interviewerId, InterviewStatus status) {
+        // Require exactly one filter so REST callers cannot trigger an unbounded full-table scan
+        long filterCount = Stream.of(applicationId, interviewerId, status)
+                .filter(Objects::nonNull)
+                .count();
+        if (filterCount == 0) {
+            throw new IllegalArgumentException(
+                    "At least one filter parameter must be provided: applicationId, interviewerId, or status"
+            );
+        }
+        if (filterCount > 1) {
+            throw new IllegalArgumentException(
+                    "Only one filter parameter can be specified at a time: applicationId, interviewerId, or status"
+            );
+        }
+
+        List<Interview> interviews;
+        if (applicationId != null) {
+            interviews = interviewRepository.findByApplicationId(applicationId);
+        } else if (interviewerId != null) {
+            interviews = interviewRepository.findByInterviewerId(interviewerId);
+        } else {
+            interviews = interviewRepository.findByStatus(status);
+        }
+        return interviews.stream()
                 .map(InterviewResponse::from)
                 .toList();
     }

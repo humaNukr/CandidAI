@@ -28,8 +28,8 @@ import org.springframework.context.annotation.Configuration;
                 )
         ),
         servers = {
-                @Server(url = "http://localhost:8080", description = "Local Development Server"),
-                @Server(url = "https://api.candidai.ukma.edu.ua", description = "Production Server")
+                // Relative URL: "Try it out" targets the host the docs were opened from (local, nginx or tunnel)
+                @Server(url = "/", description = "Current host")
         },
         tags = {
                 @Tag(name = "Vacancies", description = "Operations related to job vacancy management"),
@@ -38,7 +38,8 @@ import org.springframework.context.annotation.Configuration;
                 @Tag(name = "Interviews", description = "Interview scheduling and candidate feedback coordination"),
                 @Tag(name = "Users", description = "User, recruiter, and candidate account management"),
                 @Tag(name = "Companies", description = "Operations related to company profiles and organizations"),
-                @Tag(name = "Authentication", description = "User authentication and JWT token management")
+                @Tag(name = "Authentication", description = "User authentication and JWT token management"),
+                @Tag(name = "Batch Jobs", description = "Launching and monitoring Spring Batch export jobs")
         },
         security = {
                 @SecurityRequirement(name = "BearerAuth")

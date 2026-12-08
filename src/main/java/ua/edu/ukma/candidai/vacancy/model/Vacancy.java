@@ -17,6 +17,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.BatchSize;
 import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 import ua.edu.ukma.candidai.vacancy.dto.request.CreateVacancyRequest;
 
@@ -37,6 +38,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class Vacancy {
 
+    private static final int SKILLS_BATCH_SIZE = 50;
     // Fallback company UUID used when a vacancy is created without an explicit companyId.
     private static final UUID DEFAULT_COMPANY_ID = UUID.fromString("c0000000-0000-0000-0000-000000000003");
 
@@ -65,6 +67,7 @@ public class Vacancy {
     private String description;
 
     @Builder.Default
+    @BatchSize(size = SKILLS_BATCH_SIZE)
     @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     @JoinTable(
             name = "vacancy_skills",

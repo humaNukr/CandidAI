@@ -34,4 +34,11 @@ public enum ApplicationStatus {
         }
         return VALID_TRANSITIONS.getOrDefault(this, Collections.emptySet()).contains(target);
     }
+
+    /**
+     * A candidate may edit the submitted application only until recruiters start processing it.
+     */
+    public boolean isCandidateEditable() {
+        return this == APPLIED;
+    }
 }

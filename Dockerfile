@@ -27,8 +27,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid "${APP_GID}" candidai \
     && useradd --uid "${APP_UID}" --gid "${APP_GID}" --no-create-home --shell /usr/sbin/nologin candidai \
-    && mkdir -p /app/logs /app/uploads/resumes \
-    && chown -R candidai:candidai /app/logs /app/uploads
+    && mkdir -p /app/logs /app/uploads/resumes /app/exports \
+    && chown -R candidai:candidai /app/logs /app/uploads /app/exports
 
 WORKDIR /app
 
@@ -40,9 +40,10 @@ EXPOSE 8080
 
 ENV PORT=8080 \
     SPRING_PROFILES_ACTIVE=prod \
-    JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
+    BATCH_EXPORT_DIR=/app/exports \
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT:-8080}/actuator/health/readiness" || exit 1
 
-ENTRYPOINT ["java", "--enable-preview", "-jar", "/app/candidai.jar"]
+ENTRYPOINT ["java", "-jar", "/app/candidai.jar"]

@@ -107,7 +107,7 @@ public class Application {
 
     public void updateCandidateDetails(String phone, String resumeUrl, Instant now) {
         // Candidates may edit contact/resume details only before screening begins
-        if (this.status != ApplicationStatus.APPLIED) {
+        if (!this.status.isCandidateEditable()) {
             throw new InvalidStateTransitionException(
                     "Cannot update application in status " + this.status
                             + ". Only APPLIED applications can be updated."

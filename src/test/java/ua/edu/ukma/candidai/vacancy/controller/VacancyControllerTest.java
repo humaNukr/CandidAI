@@ -153,6 +153,31 @@ class VacancyControllerTest {
     }
 
     @Test
+    @DisplayName("GET /api/v1/vacancies/{id} - should return 400 ProblemDetail when id is not a valid UUID")
+    void givenMalformedId_getVacancyById_shouldReturn400BadRequest() throws Exception {
+        MvcResult result = mockMvc.perform(get(BASE_URL + "/not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual.getTitle()).isEqualTo("Validation Error");
+        assertThat(extractErrors(actual)).containsEntry("id", "Invalid value: not-a-uuid");
+        verifyNoInteractions(vacancyService);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/vacancies - should return 400 ProblemDetail when status filter is not a known value")
+    void givenUnknownStatusFilter_getVacancies_shouldReturn400BadRequest() throws Exception {
+        MvcResult result = mockMvc.perform(get(BASE_URL).param("status", "UNKNOWN"))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(extractErrors(actual)).containsKey("status");
+        verifyNoInteractions(vacancyService);
+    }
+
+    @Test
     @DisplayName("GET /api/v1/vacancies - should return 200 with paged content")
     void givenValidParams_getAllVacancies_shouldReturn200OkWithPagedContent() throws Exception {
         PageRequest pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));

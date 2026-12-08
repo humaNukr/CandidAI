@@ -1,6 +1,7 @@
 package ua.edu.ukma.candidai.interview.web.dto;
 
 import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -28,11 +29,13 @@ public record ScheduleInterviewForm(
         LocalDateTime scheduledAt,
 
         @Positive(message = "{interview.validation.durationPositive}")
+        @Max(480)
         Integer durationMinutes,
 
         @Size(max = 500)
         String meetingLink,
 
+        @Size(max = 2000)
         String notes
 ) {
     private static final int DEFAULT_DURATION_MINUTES = 60;

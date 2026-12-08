@@ -11,7 +11,7 @@ public record CreateCompanyRequest(
         @NotBlank @Size(max = 120) String name,
 
         @Schema(description = "Brief company overview", example = "Global IT consulting and software engineering firm")
-        String description,
+        @Size(max = 2000) String description,
 
         @Schema(description = "URL to company logo image", example = "https://candidai.ukma.edu.ua/logos/softserve.png")
         @Size(max = 255) String logoUrl,

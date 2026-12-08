@@ -11,7 +11,7 @@ public record UpdateCompanyRequest(
         @NotBlank @Size(max = 120) String name,
 
         @Schema(description = "Updated company description", example = "Leading software engineering consultancy")
-        String description,
+        @Size(max = 2000) String description,
 
         @Schema(description = "Updated logo URL", example = "https://candidai.ukma.edu.ua/logos/softserve_new.png")
         @Size(max = 255) String logoUrl,

@@ -57,6 +57,6 @@ class VacancyApiImpl implements VacancyApi {
         if (companyId == null) {
             return 0;
         }
-        return (int) vacancyRepository.countByCompanyIdAndStatus(companyId, VacancyStatus.OPEN);
+        return (int) vacancyRepository.countByCompanyIdAndStatusAndDeletedFalse(companyId, VacancyStatus.OPEN);
     }
 }

@@ -46,6 +46,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class VacancyWebController {
 
+    private static final String CREATE_FORM_VIEW = "vacancies/create-form";
+
     private final VacancyService vacancyService;
     private final UserApi userApi;
     private final MessageSource messageSource;
@@ -109,7 +111,7 @@ public class VacancyWebController {
             model.addAttribute("form", CreateVacancyForm.empty());
         }
         populateReferenceData(model);
-        return "vacancies/create-form";
+        return CREATE_FORM_VIEW;
     }
 
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
@@ -125,9 +127,9 @@ public class VacancyWebController {
     ) {
         if (bindingResult.hasErrors()) {
             // Return HTTP 422 on validation errors so HTMX/Thymeleaf renders field errors in place.
-            response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+            response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
             populateReferenceData(model);
-            return "vacancies/create-form";
+            return CREATE_FORM_VIEW;
         }
 
         // Derive authorId from the authenticated user's profile rather than trusting a form field.
@@ -139,9 +141,9 @@ public class VacancyWebController {
 
         if (authorId == null) {
             bindingResult.reject("vacancies.author.notFound", "Recruiter profile not found");
-            response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+            response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
             populateReferenceData(model);
-            return "vacancies/create-form";
+            return CREATE_FORM_VIEW;
         }
 
         try {
@@ -164,9 +166,9 @@ public class VacancyWebController {
                     locale
             );
             bindingResult.rejectValue("title", "vacancies.form.title.duplicate", duplicateMessage);
-            response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+            response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
             populateReferenceData(model);
-            return "vacancies/create-form";
+            return CREATE_FORM_VIEW;
         }
     }
 

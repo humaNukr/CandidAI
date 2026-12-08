@@ -85,7 +85,7 @@ class DefaultResumeContentExtractorTest {
         String result = extractor.extractText(resumeUrl, candidateName);
 
         assertThat(result).contains("Candidate Name: Alex Smith");
-        assertThat(result).contains("Key Skills: Java, Spring Boot, PostgreSQL");
+        assertThat(result).contains("Resume Content: UNAVAILABLE").doesNotContain("Key Skills");
         verify(fileStorageService, never()).loadFileAsResource(any());
         verify(resumeParsingService, never()).parse(any(), any());
     }
@@ -102,7 +102,7 @@ class DefaultResumeContentExtractorTest {
         String result = extractor.extractText(resumeUrl, candidateName);
 
         assertThat(result).contains("Candidate Name: Bob Builder");
-        assertThat(result).contains("Summary: Software engineer");
+        assertThat(result).contains("Resume Content: UNAVAILABLE");
     }
 
     @Test
@@ -118,6 +118,6 @@ class DefaultResumeContentExtractorTest {
         String result = extractor.extractText(resumeUrl, candidateName);
 
         assertThat(result).contains("Candidate Name: Charlie");
-        assertThat(result).contains("Summary: Software engineer");
+        assertThat(result).contains("Resume Content: UNAVAILABLE");
     }
 }

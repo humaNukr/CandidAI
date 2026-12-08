@@ -34,11 +34,11 @@ public enum ImageFormat {
 
     // Map legacy/browser JPEG MIME aliases (jpg, pjpeg) to canonical image/jpeg.
     private static final Map<String, ImageFormat> DECLARED_ALIASES = Map.of(
-            "image/png", PNG,
-            "image/jpeg", JPEG,
+            PNG.mimeType, PNG,
+            JPEG.mimeType, JPEG,
             "image/jpg", JPEG,
             "image/pjpeg", JPEG,
-            "image/webp", WEBP
+            WEBP.mimeType, WEBP
     );
 
     private final String mimeType;

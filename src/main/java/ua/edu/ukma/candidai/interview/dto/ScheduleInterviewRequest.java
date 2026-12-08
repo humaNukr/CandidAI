@@ -2,6 +2,7 @@ package ua.edu.ukma.candidai.interview.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -36,6 +37,7 @@ public record ScheduleInterviewRequest(
 
         @Schema(description = "Duration in minutes", example = "60")
         @Positive(message = "durationMinutes must be positive")
+        @Max(value = 480, message = "durationMinutes must not exceed 480")
         Integer durationMinutes,
 
         @Schema(description = "Online meeting link", example = "https://meet.google.com/abc-defg-hij")
@@ -43,6 +45,7 @@ public record ScheduleInterviewRequest(
         String meetingLink,
 
         @Schema(description = "Interview preparation notes", example = "Prepare live coding tasks on Spring Boot")
+        @Size(max = 2000, message = "notes must not exceed 2000 characters")
         String notes
 ) {
 }
