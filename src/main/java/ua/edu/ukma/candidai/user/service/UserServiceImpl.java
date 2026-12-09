@@ -53,8 +53,7 @@ class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public UserResponse getUserById(UUID id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        User user = findUserOrThrow(id);
 
         return userMapper.toResponse(user);
     }
@@ -74,8 +73,7 @@ class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse updateUser(UUID id, UpdateUserRequest request) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        User user = findUserOrThrow(id);
 
         userMapper.updateUserFromRequest(request, user);
 
@@ -87,9 +85,13 @@ class UserServiceImpl implements UserService {
     @Transactional
     public void deleteUser(UUID id) {
         // Load first so nonexistent IDs surface as 404 ResourceNotFoundException rather than a silent no-op.
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        User user = findUserOrThrow(id);
 
         userRepository.deleteById(user.getId());
+    }
+
+    private User findUserOrThrow(UUID id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
     }
 }

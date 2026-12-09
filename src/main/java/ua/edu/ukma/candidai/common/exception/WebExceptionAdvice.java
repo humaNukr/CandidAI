@@ -1,9 +1,12 @@
 package ua.edu.ukma.candidai.common.exception;
 
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -15,18 +18,27 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.UUID;
 
+/**
+ * Renders friendly Thymeleaf error pages for browser (non-REST) controllers.
+ * REST controllers are handled earlier by {@link GlobalExceptionHandler}.
+ */
 @Slf4j
 // Runs after GlobalExceptionHandler (HIGHEST_PRECEDENCE) so only MVC HTML controllers reach this advice.
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 @ControllerAdvice
 public class WebExceptionAdvice {
 
+    private static final String NOT_FOUND_VIEW = "error/404";
+    private static final String CLIENT_ERROR_VIEW = "error/4xx";
+    private static final String ERROR_MESSAGE = "errorMessage";
+    private static final String STATUS = "status";
+
     @ExceptionHandler(ResourceNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public String handleNotFound(ResourceNotFoundException ex, Model model) {
         log.warn("Web resource not found: {}", ex.getMessage());
-        model.addAttribute("errorMessage", ex.getMessage());
-        return "error/404";
+        model.addAttribute(ERROR_MESSAGE, ex.getMessage());
+        return NOT_FOUND_VIEW;
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -41,9 +53,35 @@ public class WebExceptionAdvice {
             throw ex;
         }
         log.warn("Invalid path or query parameter '{}': {}", ex.getName(), ex.getMessage());
-        model.addAttribute("errorMessage", "Invalid identifier: " + ex.getValue());
-        return "error/404";
+        model.addAttribute(ERROR_MESSAGE, "Invalid identifier: " + ex.getValue());
+        return NOT_FOUND_VIEW;
+    }
+
+    @ExceptionHandler({
+            DuplicateResourceException.class,
+            DataIntegrityViolationException.class,
+            OptimisticLockingFailureException.class
+    })
+    public String handleConflict(RuntimeException ex, Model model, HttpServletResponse response) {
+        return clientError(HttpStatus.CONFLICT, ex, model, response);
+    }
+
+    @ExceptionHandler(InvalidStateTransitionException.class)
+    public String handleInvalidTransition(
+            InvalidStateTransitionException ex, Model model, HttpServletResponse response) {
+        return clientError(HttpStatus.UNPROCESSABLE_CONTENT, ex, model, response);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public String handleBadRequest(IllegalArgumentException ex, Model model, HttpServletResponse response) {
+        return clientError(HttpStatus.BAD_REQUEST, ex, model, response);
+    }
+
+    private static String clientError(
+            HttpStatus status, RuntimeException ex, Model model, HttpServletResponse response) {
+        log.warn("Web request rejected with {}: {}", status.value(), ex.getMessage());
+        response.setStatus(status.value());
+        model.addAttribute(STATUS, status.value());
+        return CLIENT_ERROR_VIEW;
     }
 }
-
-

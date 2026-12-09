@@ -48,7 +48,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = ApplicationWebController.class)
-@Import({MethodSecurityConfiguration.class, TestSecurityConfiguration.class, WebExceptionAdvice.class})
+@Import({
+        MethodSecurityConfiguration.class,
+        TestSecurityConfiguration.class,
+        WebExceptionAdvice.class,
+        ApplyWebFacade.class
+})
 class ApplicationWebControllerTest {
 
     private static final UUID VACANCY_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");

@@ -8,7 +8,9 @@ import org.springframework.stereotype.Component;
 import ua.edu.ukma.candidai.assessment.service.parser.ResumeParsingService;
 import ua.edu.ukma.candidai.common.storage.FileStorageService;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 
 @Slf4j
 @Component
@@ -48,7 +50,7 @@ public class DefaultResumeContentExtractor implements ResumeContentExtractor {
         }
     }
 
-    private String parseResource(Resource resource, String contentType) throws Exception {
+    private String parseResource(Resource resource, String contentType) throws IOException {
         try (InputStream inputStream = resource.getInputStream()) {
             return resumeParsingService.parse(inputStream, contentType);
         }
@@ -62,20 +64,23 @@ public class DefaultResumeContentExtractor implements ResumeContentExtractor {
     }
 
     private String determineContentType(String fileName) {
-        String lower = fileName.toLowerCase();
+        String lower = fileName.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".docx")) {
             return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         }
         return MediaType.APPLICATION_PDF_VALUE;
     }
 
+    /**
+     * Used when the resume file cannot be read. It deliberately contains no invented experience or skills,
+     * so the AI screening scores the candidate on the absence of data instead of fabricated content.
+     */
     private String generateFallbackSummary(String candidateName, String resumeUrl) {
         return """
                 Candidate Name: %s
                 Resume Source: %s
-                Summary: Software engineer with background in backend development, Java,
-                Spring Boot framework, RESTful APIs, relational databases, and software architecture.
-                Key Skills: Java, Spring Boot, PostgreSQL, Docker, Git, REST API, Unit Testing.
+                Resume Content: UNAVAILABLE - the resume file could not be retrieved or parsed.
+                No skills or experience could be extracted; evaluate only on the information above.
                 """.formatted(candidateName, resumeUrl);
     }
 }

@@ -93,7 +93,6 @@ dependencies {
 
 tasks.withType<JavaCompile>().configureEach {
     options.release.set(25)
-    options.compilerArgs.addAll(listOf("--enable-preview", "-Xlint:preview"))
 }
 
 tasks.named<Jar>("jar") {
@@ -102,7 +101,6 @@ tasks.named<Jar>("jar") {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    jvmArgs("--enable-preview")
     testLogging {
         events("failed", "standardError")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

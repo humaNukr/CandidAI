@@ -8,6 +8,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -18,33 +19,38 @@ import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.net.URI;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
+/**
+ * Translates exceptions thrown by REST controllers into RFC 9457 {@link ProblemDetail} responses.
+ */
 @Slf4j
 // Higher precedence than WebExceptionAdvice so @RestController errors return RFC 9457 ProblemDetail.
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(annotations = RestController.class)
 public class GlobalExceptionHandler {
 
+    private static final String ERROR_TYPE_BASE_URI = "https://candidai.ukma.edu.ua/errors/";
+    private static final String TIMESTAMP = "timestamp";
+    private static final String TYPE_BAD_REQUEST = "bad-request";
+    private static final String TYPE_CONFLICT = "conflict";
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.NOT_FOUND,
-                ex.getMessage()
-        );
-        problemDetail.setTitle("Resource Not Found");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/not-found"));
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+        return problem(HttpStatus.NOT_FOUND, "Resource Not Found", "not-found", ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -72,9 +78,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ProblemDetail handleConstraintViolation(ConstraintViolationException ex) {
         Map<String, String> errors = new HashMap<>();
-        // Strip bean/method prefix from Jakarta property paths (e.g. "method.param" -> "param").
         for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
             String path = violation.getPropertyPath().toString();
+            // Strip bean/method prefix from Jakarta property paths (e.g. "method.param" -> "param").
             int dotIndex = path.lastIndexOf('.');
             String key = dotIndex >= 0 ? path.substring(dotIndex + 1) : path;
             errors.putIfAbsent(key, violation.getMessage());
@@ -83,56 +89,42 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ProblemDetail handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+    public ProblemDetail handleMaxUploadSize() {
         return buildValidationProblemDetail(Map.of("file", "Розмір файлу перевищує ліміт у 10 МБ"));
     }
 
-    private ProblemDetail buildValidationProblemDetail(Map<String, String> errors) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST,
-                "Input validation failed"
-        );
-        problemDetail.setTitle("Validation Error");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/validation"));
-        problemDetail.setProperty("errors", errors);
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String field = Objects.requireNonNullElse(ex.getName(), "parameter");
+        return buildValidationProblemDetail(Map.of(field, "Invalid value: " + ex.getValue()));
+    }
+
+    @ExceptionHandler({ServletRequestBindingException.class, MissingServletRequestPartException.class})
+    public ProblemDetail handleMissingRequestValue(Exception ex) {
+        return buildBadRequest(ex.getMessage());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ProblemDetail handleUnreadableMessage(HttpMessageNotReadableException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST,
-                "Malformed request body or unknown properties"
-        );
-        problemDetail.setTitle("JSON Parsing Error");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/bad-request"));
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+    public ProblemDetail handleUnreadableMessage() {
+        return problem(HttpStatus.BAD_REQUEST, "JSON Parsing Error", TYPE_BAD_REQUEST,
+                "Malformed request body or unknown properties");
     }
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ProblemDetail handleDuplicate(DuplicateResourceException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.CONFLICT,
-                ex.getMessage()
-        );
-        problemDetail.setTitle("Resource Conflict");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/conflict"));
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+        return problem(HttpStatus.CONFLICT, "Resource Conflict", TYPE_CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail handleOptimisticLock() {
+        return problem(HttpStatus.CONFLICT, "Resource Conflict", TYPE_CONFLICT,
+                "Resource was modified concurrently, please retry");
     }
 
     @ExceptionHandler(InvalidStateTransitionException.class)
     public ProblemDetail handleInvalidTransition(InvalidStateTransitionException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.UNPROCESSABLE_CONTENT,
-                ex.getMessage()
-        );
-        problemDetail.setTitle("Invalid State Transition");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/invalid-state-transition"));
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Invalid State Transition", "invalid-state-transition",
+                ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -150,43 +142,22 @@ public class GlobalExceptionHandler {
         return buildBadRequest(ex.getMostSpecificCause().getMessage());
     }
 
-    private ProblemDetail buildBadRequest(String detail) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST,
-                detail
-        );
-        problemDetail.setTitle("Bad Request");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/bad-request"));
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
-    }
-
     @ExceptionHandler(SecurityException.class)
     public ProblemDetail handleSecurity(SecurityException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.FORBIDDEN,
-                ex.getMessage()
-        );
-        problemDetail.setTitle("Access Denied");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/forbidden"));
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+        return problem(HttpStatus.FORBIDDEN, "Access Denied", "forbidden", ex.getMessage());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.CONFLICT,
-                "Resource state or uniqueness constraint violated"
-        );
-        problemDetail.setTitle("Data Integrity Conflict");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/conflict"));
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+        return problem(HttpStatus.CONFLICT, "Data Integrity Conflict", TYPE_CONFLICT,
+                "Resource state or uniqueness constraint violated");
     }
 
-    // Rethrow security and Spring MVC ErrorResponse exceptions so 401/403/405 handlers apply instead of 500.
+    /**
+     * Last-resort handler: security and framework exceptions that already carry an HTTP status are
+     * re-thrown so the dedicated Spring Security / Spring MVC handlers produce the response.
+     */
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) throws Exception {
         if (ex instanceof AuthenticationException
@@ -195,13 +166,26 @@ public class GlobalExceptionHandler {
             throw ex;
         }
         log.error("Unhandled exception in REST controller", ex);
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "An unexpected internal error occurred"
-        );
-        problemDetail.setTitle("Internal Server Error");
-        problemDetail.setType(URI.create("https://candidai.ukma.edu.ua/errors/internal-error"));
-        problemDetail.setProperty("timestamp", Instant.now());
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", "internal-error",
+                "An unexpected internal error occurred");
+    }
+
+    private ProblemDetail buildValidationProblemDetail(Map<String, String> errors) {
+        ProblemDetail problemDetail = problem(HttpStatus.BAD_REQUEST, "Validation Error", "validation",
+                "Input validation failed");
+        problemDetail.setProperty("errors", errors);
+        return problemDetail;
+    }
+
+    private ProblemDetail buildBadRequest(String detail) {
+        return problem(HttpStatus.BAD_REQUEST, "Bad Request", TYPE_BAD_REQUEST, detail);
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String title, String typeSlug, String detail) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, detail);
+        problemDetail.setTitle(title);
+        problemDetail.setType(URI.create(ERROR_TYPE_BASE_URI + typeSlug));
+        problemDetail.setProperty(TIMESTAMP, Instant.now());
         return problemDetail;
     }
 }

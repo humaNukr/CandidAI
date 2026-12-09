@@ -169,12 +169,16 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     @Transactional(readOnly = true)
     public List<ApplicationResponse> getApplicationsByVacancy(UUID vacancyId) {
-        return getApplicationsByVacancy(vacancyId, false);
+        return findApplicationsByVacancy(vacancyId, false);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ApplicationResponse> getApplicationsByVacancy(UUID vacancyId, boolean sortByScore) {
+        return findApplicationsByVacancy(vacancyId, sortByScore);
+    }
+
+    private List<ApplicationResponse> findApplicationsByVacancy(UUID vacancyId, boolean sortByScore) {
         List<ApplicationResponse> applications = applicationRepository.findByVacancyId(vacancyId).stream()
                 .map(applicationMapper::toResponse)
                 .toList();

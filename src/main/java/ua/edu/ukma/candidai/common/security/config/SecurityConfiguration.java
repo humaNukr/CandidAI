@@ -26,8 +26,13 @@ public class SecurityConfiguration {
     // Precedes OpenAPI (3) and Web (4) chains so /api/** always uses stateless JWT + ProblemDetail.
     public static final int CHAIN_ORDER = 2;
 
+    /**
+     * CSRF protection is disabled deliberately: the REST API is stateless and authenticates with a JWT sent in the
+     * Authorization header, which browsers never attach automatically (unlike cookies), so CSRF is not applicable.
+     */
     @Bean
     @Order(CHAIN_ORDER)
+    @SuppressWarnings("java:S4502")
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtValidatorService jwtValidatorService,

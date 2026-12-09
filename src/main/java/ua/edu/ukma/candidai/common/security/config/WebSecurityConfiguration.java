@@ -20,6 +20,12 @@ public class WebSecurityConfiguration {
     // Catch-all chain (4) for stateful browser sessions with CSRF protection enabled by default.
     private static final int CHAIN_ORDER = 4;
 
+    private static final String ADMIN = "ADMIN";
+    private static final String RECRUITER = "RECRUITER";
+    private static final String TECH_LEAD = "TECH_LEAD";
+    private static final String CANDIDATE = "CANDIDATE";
+    private static final String VACANCIES = "/vacancies";
+
     @Bean
     @Order(CHAIN_ORDER)
     public SecurityFilterChain webFilterChain(HttpSecurity http) throws Exception {
@@ -32,29 +38,29 @@ public class WebSecurityConfiguration {
                                 "/favicon.ico",
                                 "/error"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/vacancies").permitAll()
-                        .requestMatchers("/vacancies/*/apply").hasRole("CANDIDATE")
-                        .requestMatchers("/vacancies/*/applications").hasAnyRole("TECH_LEAD", "RECRUITER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/", VACANCIES).permitAll()
+                        .requestMatchers("/vacancies/*/apply").hasRole(CANDIDATE)
+                        .requestMatchers("/vacancies/*/applications").hasAnyRole(TECH_LEAD, RECRUITER, ADMIN)
                         .requestMatchers(HttpMethod.GET, "/applications/*")
-                            .hasAnyRole("TECH_LEAD", "RECRUITER", "ADMIN")
+                            .hasAnyRole(TECH_LEAD, RECRUITER, ADMIN)
                         .requestMatchers(HttpMethod.POST, "/applications/*/feedbacks")
-                            .hasAnyRole("TECH_LEAD", "RECRUITER", "ADMIN")
+                            .hasAnyRole(TECH_LEAD, RECRUITER, ADMIN)
                         .requestMatchers(HttpMethod.POST, "/applications/*/status")
-                            .hasAnyRole("RECRUITER", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/interviews/my").hasRole("CANDIDATE")
-                        .requestMatchers("/interviews/**").hasAnyRole("TECH_LEAD", "RECRUITER", "ADMIN")
+                            .hasAnyRole(RECRUITER, ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/interviews/my").hasRole(CANDIDATE)
+                        .requestMatchers("/interviews/**").hasAnyRole(TECH_LEAD, RECRUITER, ADMIN)
                         .requestMatchers(HttpMethod.GET, "/companies").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/companies").hasAnyRole("ADMIN", "RECRUITER")
-                        .requestMatchers("/assessments/**").hasAnyRole("ADMIN", "RECRUITER")
-                        .requestMatchers(HttpMethod.GET, "/vacancies/new").hasAnyRole("RECRUITER", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/vacancies").hasAnyRole("RECRUITER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/companies").hasAnyRole(ADMIN, RECRUITER)
+                        .requestMatchers("/assessments/**").hasAnyRole(ADMIN, RECRUITER)
+                        .requestMatchers(HttpMethod.GET, "/vacancies/new").hasAnyRole(RECRUITER, ADMIN)
+                        .requestMatchers(HttpMethod.POST, VACANCIES).hasAnyRole(RECRUITER, ADMIN)
                         // Listed after /vacancies/new so static literal path matches before the wildcard.
                         .requestMatchers(HttpMethod.GET, "/vacancies/*").permitAll()
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/admin/**").hasRole(ADMIN)
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")
-                        .defaultSuccessUrl("/vacancies", false))
+                        .defaultSuccessUrl(VACANCIES, false))
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessUrl("/login?logout")

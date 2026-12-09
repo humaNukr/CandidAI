@@ -93,6 +93,7 @@ class ImageFileValidatorTest {
     private static final class ImageHolder {
         @SuppressWarnings("unused")
         void handle(@ValidImageFile MultipartFile file) {
+            // Intentionally empty: only the annotated parameter metadata is used by the tests.
         }
     }
 }

@@ -94,6 +94,8 @@ springdoc:
     tags-sorter: alpha
 
 candidai:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
   starter:
     enabled: true
     environment: default
@@ -105,6 +107,24 @@ candidai:
     jwt:
       secret: ${JWT_SECRET:candidai-super-secret-jwt-key-for-hmac-sha-256-which-is-at-least-256-bits-long!}
       expiration-minutes: 60
+    seed-data:
+      accounts:
+        - email: admin@candidai.com
+          full-name: Admin User
+          password: ${SEED_ADMIN_PASSWORD:AdminPass123!}
+          role: ADMIN
+        - email: recruiter@candidai.com
+          full-name: Recruiter User
+          password: ${SEED_RECRUITER_PASSWORD:RecruiterPass123!}
+          role: RECRUITER
+        - email: techlead@candidai.com
+          full-name: Tech Lead User
+          password: ${SEED_TECH_LEAD_PASSWORD:TechLeadPass123!}
+          role: TECH_LEAD
+        - email: candidate@candidai.com
+          full-name: Candidate User
+          password: ${SEED_CANDIDATE_PASSWORD:CandidatePass123!}
+          role: CANDIDATE
     bootstrap-admin:
       email: ${BOOTSTRAP_ADMIN_EMAIL:}
       password: ${BOOTSTRAP_ADMIN_PASSWORD:}

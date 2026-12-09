@@ -39,8 +39,8 @@ public class ExternalServicesStubConfiguration {
     @Bean
     public DynamicPropertyRegistrar externalServicesProperties(WireMockServer wireMockServer) {
         return registry -> {
-            // Disable real Google GenAI ChatModel autoconfig so TestStubChatModel is used;
-            // keep the dummy API key so CandidAiInfoContributor reports AI screening as configured.
+            // The real Google GenAI chat model is disabled so that TestStubChatModel is used instead.
+            // A dummy API key is kept so that CandidAiInfoContributor reports AI screening as configured.
             registry.add("spring.ai.model.chat", () -> "none");
             registry.add("spring.ai.google.genai.api-key", () -> TEST_SPRING_AI_KEY);
             registry.add("notification.telegram.api-url", wireMockServer::baseUrl);

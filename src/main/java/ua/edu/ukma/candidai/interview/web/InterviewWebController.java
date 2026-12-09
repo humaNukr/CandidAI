@@ -44,6 +44,7 @@ public class InterviewWebController {
     private static final String VIEW_CANCEL_FORM = "interviews/cancel-form";
     private static final String FLASH_SUCCESS = "successMessage";
     private static final String FLASH_ERROR = "errorMessage";
+    private static final String INTERVIEW_ATTRIBUTE = "interview";
 
     private final InterviewWebFacade interviewWebFacade;
 
@@ -111,7 +112,7 @@ public class InterviewWebController {
     @PreAuthorize("hasAnyRole('TECH_LEAD', 'RECRUITER', 'ADMIN')")
     public String showRescheduleForm(@PathVariable UUID id, Model model) {
         InterviewResponse interview = interviewWebFacade.getInterview(id);
-        model.addAttribute("interview", interview);
+        model.addAttribute(INTERVIEW_ATTRIBUTE, interview);
         model.addAttribute("form", interviewWebFacade.buildRescheduleForm(interview));
         return VIEW_RESCHEDULE_FORM;
     }
@@ -126,7 +127,7 @@ public class InterviewWebController {
             RedirectAttributes redirectAttributes,
             Locale locale) {
         if (bindingResult.hasErrors()) {
-            model.addAttribute("interview", interviewWebFacade.getInterview(id));
+            model.addAttribute(INTERVIEW_ATTRIBUTE, interviewWebFacade.getInterview(id));
             return VIEW_RESCHEDULE_FORM;
         }
 
@@ -142,7 +143,7 @@ public class InterviewWebController {
     @GetMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('TECH_LEAD', 'RECRUITER', 'ADMIN')")
     public String showCancelForm(@PathVariable UUID id, Model model) {
-        model.addAttribute("interview", interviewWebFacade.getInterview(id));
+        model.addAttribute(INTERVIEW_ATTRIBUTE, interviewWebFacade.getInterview(id));
         model.addAttribute("form", CancelInterviewForm.empty());
         return VIEW_CANCEL_FORM;
     }
@@ -157,7 +158,7 @@ public class InterviewWebController {
             RedirectAttributes redirectAttributes,
             Locale locale) {
         if (bindingResult.hasErrors()) {
-            model.addAttribute("interview", interviewWebFacade.getInterview(id));
+            model.addAttribute(INTERVIEW_ATTRIBUTE, interviewWebFacade.getInterview(id));
             return VIEW_CANCEL_FORM;
         }
 

@@ -16,8 +16,13 @@ public class ActuatorSecurityConfiguration {
     // Highest-priority chain (1) so Actuator endpoints use stateless HTTP Basic before API/Web chains.
     public static final int CHAIN_ORDER = 1;
 
+    /**
+     * CSRF protection is disabled deliberately: the chain is stateless (no session cookie), every request carries
+     * HTTP Basic credentials, and actuator write endpoints accept only JSON, so a cross-site form cannot forge them.
+     */
     @Bean
     @Order(CHAIN_ORDER)
+    @SuppressWarnings("java:S4502")
     public SecurityFilterChain actuatorSecurityFilterChain(HttpSecurity http) throws Exception {
         return http
                 .securityMatcher(EndpointRequest.toAnyEndpoint())

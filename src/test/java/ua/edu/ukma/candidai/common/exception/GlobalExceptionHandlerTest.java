@@ -7,24 +7,21 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.net.URI;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GlobalExceptionHandlerTest {
-
-    private static final long MAX_UPLOAD_TEST_BYTES = 12L * 1024 * 1024;
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
@@ -75,11 +72,7 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("handleUnreadableMessage should return 400 ProblemDetail with correct fields")
     void givenHttpMessageNotReadableException_handleUnreadableMessage_shouldReturn400ProblemDetail() {
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException(
-                "JSON parse error", new MockHttpInputMessage(new byte[0])
-        );
-
-        ProblemDetail problem = handler.handleUnreadableMessage(ex);
+        ProblemDetail problem = handler.handleUnreadableMessage();
 
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
         assertThat(problem.getTitle()).isEqualTo("JSON Parsing Error");
@@ -142,9 +135,7 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("handleMaxUploadSize should return 400 Validation Error ProblemDetail")
     void givenMaxUploadSizeExceededException_handleMaxUploadSize_shouldReturn400ValidationProblemDetail() {
-        MaxUploadSizeExceededException ex = new MaxUploadSizeExceededException(MAX_UPLOAD_TEST_BYTES);
-
-        ProblemDetail problem = handler.handleMaxUploadSize(ex);
+        ProblemDetail problem = handler.handleMaxUploadSize();
 
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
         assertThat(problem.getTitle()).isEqualTo("Validation Error");
@@ -193,6 +184,23 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("handleTypeMismatch should fall back to generic key when parameter name is null")
+    void givenNullNameTypeMismatch_handleTypeMismatch_shouldUseFallbackKey() throws Exception {
+        MethodParameter param = new MethodParameter(
+                GlobalExceptionHandlerTest.class.getDeclaredMethod("dummyMethod", String.class), 0
+        );
+        MethodArgumentTypeMismatchException ex = new MethodArgumentTypeMismatchException(
+                "abc", UUID.class, null, param, new IllegalArgumentException("bad uuid")
+        );
+
+        ProblemDetail problem = handler.handleTypeMismatch(ex);
+
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(problem.getProperties())
+                .containsEntry("errors", Map.of("parameter", "Invalid value: abc"));
+    }
+
+    @Test
     @DisplayName("handleUnexpected should rethrow Spring Security AccessDeniedException")
     void givenAccessDeniedException_handleUnexpected_shouldRethrow() {
         AccessDeniedException ex = new AccessDeniedException("Forbidden");
@@ -212,5 +220,6 @@ class GlobalExceptionHandlerTest {
 
     @SuppressWarnings("unused")
     private void dummyMethod(String param) {
+        // Intentionally empty: provides a MethodParameter for MethodArgumentNotValidException.
     }
 }

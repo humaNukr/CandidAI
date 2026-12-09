@@ -53,8 +53,7 @@ public class CompanyServiceImpl implements CompanyService {
     // Cache full details including activeVacanciesCount; evicted by company and vacancy writes.
     @Cacheable(value = CacheConfig.COMPANIES_BY_ID_CACHE, key = "#id")
     public CompanyResponse getCompanyById(UUID id) {
-        Company company = companyRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Company", id));
+        Company company = findCompanyOrThrow(id);
         int activeVacanciesCount = vacancyApi.countActiveVacanciesByCompanyId(id);
         return companyMapper.toResponse(company, activeVacanciesCount);
     }
@@ -86,8 +85,7 @@ public class CompanyServiceImpl implements CompanyService {
             @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true)
     })
     public CompanyResponse updateCompany(UUID id, UpdateCompanyRequest request) {
-        Company company = companyRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Company", id));
+        Company company = findCompanyOrThrow(id);
 
         // Re-check name uniqueness only when the name actually changes (case-insensitively).
         if (!company.getName().equalsIgnoreCase(request.name())
@@ -105,12 +103,18 @@ public class CompanyServiceImpl implements CompanyService {
     // Evict both the single-company cache and all list caches upon deletion.
     @Caching(evict = {
             @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, key = "#id"),
-            @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true)
+            @CacheEvict(value = CacheConfig.COMPANIES_LIST_CACHE, allEntries = true),
+            // vacancies of the company are removed by ON DELETE CASCADE, so cached copies must go too
+            @CacheEvict(value = CacheConfig.VACANCIES_BY_ID_CACHE, allEntries = true)
     })
     public void deleteCompany(UUID id) {
-        Company company = companyRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Company", id));
+        Company company = findCompanyOrThrow(id);
 
         companyRepository.delete(company);
+    }
+
+    private Company findCompanyOrThrow(UUID id) {
+        return companyRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Company", id));
     }
 }

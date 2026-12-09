@@ -40,9 +40,10 @@ EXPOSE 8080
 
 ENV PORT=8080 \
     SPRING_PROFILES_ACTIVE=prod \
-    JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
+    BATCH_EXPORT_DIR=/app/batch-exports \
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT:-8080}/actuator/health/readiness" || exit 1
 
-ENTRYPOINT ["java", "--enable-preview", "-jar", "/app/candidai.jar"]
+ENTRYPOINT ["java", "-jar", "/app/candidai.jar"]

@@ -28,7 +28,7 @@ public interface VacancyRepository extends JpaRepository<Vacancy, UUID> {
 
     List<Vacancy> findByStatusAndCompanyId(VacancyStatus status, UUID companyId);
 
-    long countByCompanyIdAndStatus(UUID companyId, VacancyStatus status);
+    long countByCompanyIdAndStatusAndDeletedFalse(UUID companyId, VacancyStatus status);
 
     boolean existsByAuthorIdAndTitleIgnoreCaseAndStatusAndDeletedFalse(
             UUID authorId,
@@ -41,14 +41,13 @@ public interface VacancyRepository extends JpaRepository<Vacancy, UUID> {
     }
 
     @Query(value = """
-        SELECT DISTINCT v FROM Vacancy v
-        LEFT JOIN FETCH v.skills s
+        SELECT v FROM Vacancy v
         WHERE (:status IS NULL OR v.status = :status)
           AND (:category IS NULL OR v.category = :category)
           AND v.deleted = false
     """,
     countQuery = """
-        SELECT count(DISTINCT v) FROM Vacancy v
+        SELECT count(v) FROM Vacancy v
         WHERE (:status IS NULL OR v.status = :status)
           AND (:category IS NULL OR v.category = :category)
           AND v.deleted = false

@@ -18,6 +18,14 @@
         </encoder>
     </appender>
 
+    <!-- Plain console output for containers: no ANSI colour codes in docker logs / log collectors -->
+    <appender name="CONSOLE_PLAIN" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${FILE_LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
     <appender name="ROLLING_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_DIR}/${appName}.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
@@ -46,7 +54,7 @@
         <logger name="org.springframework.web" level="WARN"/>
         <logger name="org.springframework.jdbc" level="WARN"/>
         <root level="INFO">
-            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="CONSOLE_PLAIN"/>
             <appender-ref ref="ROLLING_FILE"/>
         </root>
     </springProfile>

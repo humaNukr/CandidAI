@@ -141,6 +141,10 @@ class InterviewControllerTest {
     @Test
     @DisplayName("GET /api/v1/interviews - should return 400 Bad Request when no filter provided")
     void givenNoParams_getInterviews_shouldReturn400BadRequest() throws Exception {
+        when(interviewService.searchInterviews(null, null, null)).thenThrow(new IllegalArgumentException(
+                "At least one filter parameter must be provided: applicationId, interviewerId, or status"
+        ));
+
         mockMvc.perform(get(BASE_URL))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -152,8 +156,14 @@ class InterviewControllerTest {
     @Test
     @DisplayName("GET /api/v1/interviews - should return 400 Bad Request when multiple filters provided")
     void givenMultipleParams_getInterviews_shouldReturn400BadRequest() throws Exception {
+        UUID applicationId = UUID.randomUUID();
+        when(interviewService.searchInterviews(applicationId, null, InterviewStatus.SCHEDULED))
+                .thenThrow(new IllegalArgumentException(
+                        "Only one filter parameter can be specified at a time: applicationId, interviewerId, or status"
+                ));
+
         mockMvc.perform(get(BASE_URL)
-                        .param("applicationId", UUID.randomUUID().toString())
+                        .param("applicationId", applicationId.toString())
                         .param("status", "SCHEDULED"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -168,14 +178,14 @@ class InterviewControllerTest {
         UUID applicationId = UUID.randomUUID();
         InterviewResponse response = createTestResponse(UUID.randomUUID(), InterviewStatus.SCHEDULED);
 
-        when(interviewService.getInterviewsByApplicationId(applicationId)).thenReturn(List.of(response));
+        when(interviewService.searchInterviews(applicationId, null, null)).thenReturn(List.of(response));
 
         mockMvc.perform(get(BASE_URL).param("applicationId", applicationId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].status").value("SCHEDULED"));
 
-        verify(interviewService).getInterviewsByApplicationId(applicationId);
+        verify(interviewService).searchInterviews(applicationId, null, null);
     }
 
     @Test
@@ -184,14 +194,14 @@ class InterviewControllerTest {
         UUID interviewerId = UUID.randomUUID();
         InterviewResponse response = createTestResponse(UUID.randomUUID(), InterviewStatus.SCHEDULED);
 
-        when(interviewService.getInterviewsByInterviewerId(interviewerId)).thenReturn(List.of(response));
+        when(interviewService.searchInterviews(null, interviewerId, null)).thenReturn(List.of(response));
 
         mockMvc.perform(get(BASE_URL).param("interviewerId", interviewerId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].status").value("SCHEDULED"));
 
-        verify(interviewService).getInterviewsByInterviewerId(interviewerId);
+        verify(interviewService).searchInterviews(null, interviewerId, null);
     }
 
     @Test
@@ -199,14 +209,14 @@ class InterviewControllerTest {
     void givenStatusParam_getInterviews_shouldReturnList() throws Exception {
         InterviewResponse response = createTestResponse(UUID.randomUUID(), InterviewStatus.SCHEDULED);
 
-        when(interviewService.getInterviewsByStatus(InterviewStatus.SCHEDULED)).thenReturn(List.of(response));
+        when(interviewService.searchInterviews(null, null, InterviewStatus.SCHEDULED)).thenReturn(List.of(response));
 
         mockMvc.perform(get(BASE_URL).param("status", "SCHEDULED"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].status").value("SCHEDULED"));
 
-        verify(interviewService).getInterviewsByStatus(InterviewStatus.SCHEDULED);
+        verify(interviewService).searchInterviews(null, null, InterviewStatus.SCHEDULED);
     }
 
     @Test

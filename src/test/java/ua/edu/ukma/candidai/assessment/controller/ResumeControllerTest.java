@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import ua.edu.ukma.candidai.assessment.service.ResumeService;
 import ua.edu.ukma.candidai.assessment.service.parser.ResumeParsingService;
 import ua.edu.ukma.candidai.common.exception.GlobalExceptionHandler;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
@@ -31,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ResumeController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, ResumeService.class})
 class ResumeControllerTest {
 
     private static final String UPLOAD_URL = "/api/v1/resumes/upload";

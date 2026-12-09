@@ -193,9 +193,11 @@
 * `/vacancies/{id}/apply` - форма подання або редагування збереженої заявки кандидатом (`CANDIDATE`) з автоматичним підтягуванням даних із профілю, міжнародною валідацією номера телефону та відображенням поточного статусу.
 * `/vacancies/{id}/applications` - перегляд відгуків кандидатів та результатів AI-оцінювання (`TECH_LEAD`, `RECRUITER`, `ADMIN`).
 * `/login` - власна сторінка входу з обробкою невірних облікових даних.
-* `/error/403.html`, `/error/404.html`, `/error/5xx.html` - стилізовані сторінки помилок у загальному layout.
+* `/error/403.html`, `/error/404.html`, `/error/4xx.html`, `/error/5xx.html` - стилізовані сторінки помилок у загальному layout.
 
 ### 3. Тестові облікові записи (Argon2id)
+Демо-акаунти створює `SecurityDataInitializer` з конфігурації `candidai.security.seed-data.accounts`. Паролі нижче — дефолти для локального запуску; у профілі `prod` вони беруться лише зі змінних `SEED_ADMIN_PASSWORD`, `SEED_RECRUITER_PASSWORD`, `SEED_TECH_LEAD_PASSWORD`, `SEED_CANDIDATE_PASSWORD` (акаунт без пароля не створюється).
+
 * **Рекрутер**: `recruiter@candidai.com` / `RecruiterPass123!` (`ROLE_RECRUITER`)
 * **Кандидат**: `candidate@candidai.com` / `CandidatePass123!` (`ROLE_CANDIDATE`)
 * **Тімлід**: `techlead@candidai.com` / `TechLeadPass123!` (`ROLE_TECH_LEAD`)
@@ -207,7 +209,7 @@
 
 ## Spring Batch, Spring Cache та Web UI (`CA-0012`)
 
-* **Spring Batch (`recruitment.batch`)**: `applicationExportJob` експортує заявки в CSV з маскуванням email (`Tasklet`-підготовка директорії + chunk-обробка з `skip`/`retry`). Запуск через `POST /api/v1/batch/jobs/application-export` або адмін-сторінку `/admin/batch`.
+* **Spring Batch (`recruitment.batch`)**: `applicationExportJob` експортує заявки в CSV з маскуванням email (`Tasklet`-підготовка директорії + chunk-обробка з `skip`/`retry`). Запуск через `POST /api/v1/batch/jobs/application-export` або адмін-сторінку `/admin/batch`. CSV пишуться в `BATCH_EXPORT_DIR` (у Docker-образі — `/app/exports`, змонтований як volume `candidai-exports`).
 * **Spring Cache (`CacheConfig`)**: кешування `vacanciesById`, `companiesById` та `companiesList` через `@Cacheable` / `@CacheEvict` з автоматичною інвалідацією при мутаціях.
 * **Web UI (Thymeleaf)**:
   * `/vacancies` — перегляд і створення вакансій

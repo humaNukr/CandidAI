@@ -263,6 +263,59 @@ class InterviewServiceImplTest {
     }
 
     @Test
+    @DisplayName("searchInterviews should query by application when only applicationId is given")
+    void givenOnlyApplicationId_searchInterviews_shouldQueryByApplication() {
+        when(interviewRepository.findByApplicationId(applicationId))
+                .thenReturn(List.of(createTestInterview(InterviewStatus.SCHEDULED)));
+
+        List<InterviewResponse> responses = interviewService.searchInterviews(applicationId, null, null);
+
+        assertThat(responses).hasSize(1);
+        verify(interviewRepository).findByApplicationId(applicationId);
+    }
+
+    @Test
+    @DisplayName("searchInterviews should query by interviewer when only interviewerId is given")
+    void givenOnlyInterviewerId_searchInterviews_shouldQueryByInterviewer() {
+        when(interviewRepository.findByInterviewerId(interviewerId))
+                .thenReturn(List.of(createTestInterview(InterviewStatus.SCHEDULED)));
+
+        List<InterviewResponse> responses = interviewService.searchInterviews(null, interviewerId, null);
+
+        assertThat(responses).hasSize(1);
+        verify(interviewRepository).findByInterviewerId(interviewerId);
+    }
+
+    @Test
+    @DisplayName("searchInterviews should query by status when only status is given")
+    void givenOnlyStatus_searchInterviews_shouldQueryByStatus() {
+        when(interviewRepository.findByStatus(InterviewStatus.COMPLETED))
+                .thenReturn(List.of(createTestInterview(InterviewStatus.COMPLETED)));
+
+        List<InterviewResponse> responses = interviewService.searchInterviews(null, null, InterviewStatus.COMPLETED);
+
+        assertThat(responses).extracting(InterviewResponse::status).containsExactly(InterviewStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("searchInterviews should reject a request without filters")
+    void givenNoFilters_searchInterviews_shouldThrowIllegalArgument() {
+        assertThatThrownBy(() -> interviewService.searchInterviews(null, null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("At least one filter parameter must be provided");
+        verifyNoInteractions(interviewRepository);
+    }
+
+    @Test
+    @DisplayName("searchInterviews should reject a request with more than one filter")
+    void givenSeveralFilters_searchInterviews_shouldThrowIllegalArgument() {
+        assertThatThrownBy(() -> interviewService.searchInterviews(applicationId, null, InterviewStatus.SCHEDULED))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("Only one filter parameter can be specified");
+        verifyNoInteractions(interviewRepository);
+    }
+
+    @Test
     @DisplayName("rescheduleInterview should update time and publish InterviewRescheduledEvent")
     void givenValidRequest_rescheduleInterview_shouldUpdateAndPublishEvent() {
         Interview interview = createTestInterview(InterviewStatus.SCHEDULED);

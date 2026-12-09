@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.common.security.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -13,11 +14,15 @@ public class CorsConfig {
 
     private static final long MAX_AGE_SECS = 3600L;
 
+    /**
+     * Allowed origins come from {@code candidai.cors.allowed-origins} (env {@code CORS_ALLOWED_ORIGINS}),
+     * so production can restrict cross-origin API access without a code change.
+     */
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${candidai.cors.allowed-origins}") List<String> allowedOrigins) {
         CorsConfiguration configuration = new CorsConfiguration();
-        // Wildcard origin is used during development without FE; replace with explicit origins in production
-        configuration.setAllowedOrigins(List.of("*"));
+        configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowCredentials(false);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Trace-Id"));
