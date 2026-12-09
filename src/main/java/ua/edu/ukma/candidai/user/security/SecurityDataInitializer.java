@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,8 @@ import java.util.List;
 
 @Slf4j
 @Component
+// Restrict hardcoded demo accounts strictly to non-prod profiles
+@Profile("!prod")
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "candidai.security.seed-data.enabled", havingValue = "true", matchIfMissing = true)
 public class SecurityDataInitializer implements ApplicationRunner {

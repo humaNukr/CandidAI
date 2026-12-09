@@ -105,6 +105,10 @@ candidai:
     jwt:
       secret: ${JWT_SECRET:candidai-super-secret-jwt-key-for-hmac-sha-256-which-is-at-least-256-bits-long!}
       expiration-minutes: 60
+    bootstrap-admin:
+      email: ${BOOTSTRAP_ADMIN_EMAIL:}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+      full-name: ${BOOTSTRAP_ADMIN_NAME:System Administrator}
   audit:
     retention-days: ${AUDIT_RETENTION_DAYS:90}
   ai:
