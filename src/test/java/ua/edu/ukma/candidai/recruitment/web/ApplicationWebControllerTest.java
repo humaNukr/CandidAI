@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import ua.edu.ukma.candidai.common.storage.FileStorageService;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import ua.edu.ukma.candidai.common.config.MethodSecurityConfiguration;
@@ -67,6 +68,9 @@ class ApplicationWebControllerTest {
 
     @MockitoBean
     private ApplicationService applicationService;
+
+    @MockitoBean
+    private FileStorageService fileStorageService;
 
     @MockitoBean
     private UserApi userApi;

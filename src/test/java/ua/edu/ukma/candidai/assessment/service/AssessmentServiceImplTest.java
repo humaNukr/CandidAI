@@ -20,6 +20,7 @@ import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.repository.AiAnalysisRecordRepository;
+import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.recruitment.ApplicationDetails;
@@ -202,6 +203,22 @@ class AssessmentServiceImplTest {
         verify(aiAnalysisRecordRepository).save(any(AiAnalysisRecord.class));
         verify(recruitmentApi, never()).updateStatus(any(), any(), any());
         verify(recruitmentApi, never()).updateStatus(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("executeScreening - should reject re-screening of an already HIRED application without calling AI")
+    void givenHiredApplication_executeScreening_shouldThrowInvalidStateTransition() {
+        ApplicationDetails app = new ApplicationDetails(
+                APP_ID, VACANCY_ID, "Jane Doe", "test@example.com", "+380501112233",
+                "https://storage.candidai.ukma.edu.ua/resumes/jane.pdf", ApplicationStatus.HIRED, null
+        );
+        when(recruitmentApi.getApplication(APP_ID)).thenReturn(app);
+
+        assertThatThrownBy(() -> assessmentService.executeScreening(APP_ID))
+                .isInstanceOf(InvalidStateTransitionException.class);
+
+        verify(aiScreeningService, never()).screenCandidate(any(), any(), any());
+        verify(aiAnalysisRecordRepository, never()).save(any(AiAnalysisRecord.class));
     }
 
     @Test

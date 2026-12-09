@@ -15,6 +15,7 @@ import ua.edu.ukma.candidai.assessment.dto.ScreeningStatus;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisRecord;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.repository.AiAnalysisRecordRepository;
+import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.recruitment.ApplicationDetails;
@@ -50,6 +51,11 @@ public class AssessmentServiceImpl implements AssessmentService {
         log.info("Executing AI screening for application: {}", applicationId);
 
         ApplicationDetails application = recruitmentApi.getApplication(applicationId);
+        // A hired candidate is final: refuse before spending an LLM call or persisting a record.
+        if (application.status() == ApplicationStatus.HIRED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot run AI screening for an already hired application: " + applicationId);
+        }
         log.debug("Retrieved application details: candidateName='{}', vacancyId={}",
                 application.candidateName(), application.vacancyId());
         VacancyDetails vacancy = vacancyApi.getVacancyDetails(application.vacancyId());
