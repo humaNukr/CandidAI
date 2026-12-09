@@ -20,7 +20,7 @@ fi
 TARGET_URL="${TARGET_URL%/}"
 
 CURL_TLS_FLAG=""
-if [[ "${TARGET_URL}" =~ ^https://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$ ]]; then
+if [[ "${TARGET_URL}" =~ ^https://(localhost|candidai\.local|127\.0\.0\.1|\[::1\])(:[0-9]+)?$ ]]; then
     CURL_TLS_FLAG="-k"
 fi
 

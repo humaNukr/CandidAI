@@ -13,13 +13,15 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
 
 jobs:
   build:
     name: Build & Verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -65,6 +67,19 @@ jobs:
       - name: Install Playwright Browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: ./gradlew installPlaywright
+
+      - name: Validate Compose, Nginx & deploy scripts
+        run: |
+          POSTGRES_PASSWORD=ci-dummy-pass JWT_SECRET=ci-dummy-jwt-secret-at-least-32-bytes-long! \
+            docker compose -f compose.prod.yaml config -q
+          docker compose -f compose.yaml config -q
+          docker run --rm --entrypoint sh \
+            -v "${{ github.workspace }}/deploy/nginx/candidai.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "${{ github.workspace }}/deploy/nginx/ensure-ssl.sh:/tmp/ensure-ssl.sh:ro" \
+            nginx:1.27-alpine \
+            -c "/tmp/ensure-ssl.sh && nginx -t"
+          bash -n deploy/scripts/*.sh deploy/tunnel/*.sh
+          sh -n deploy/nginx/*.sh
 
       - name: Run checkstyle, tests and build JAR
         run: ./gradlew checkstyleMain checkstyleTest test e2eTest jacocoTestReport bootJar
@@ -166,13 +181,11 @@ jobs:
           DB_URL: jdbc:postgresql://localhost:5432/candidai
           DB_USERNAME: candidai_user
           DB_PASSWORD: secret
-          SPRING_JPA_HIBERNATE_DDL_AUTO: update
         run: |
           nohup java \
             -Dspring.datasource.url=jdbc:postgresql://localhost:5432/candidai \
             -Dspring.datasource.username=candidai_user \
             -Dspring.datasource.password=secret \
-            -Dspring.jpa.hibernate.ddl-auto=update \
             -jar build/libs/*.jar > spring-boot.log 2>&1 &
           echo "SPRING_PID=$!" >> $GITHUB_ENV
 
