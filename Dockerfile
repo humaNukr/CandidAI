@@ -27,8 +27,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid "${APP_GID}" candidai \
     && useradd --uid "${APP_UID}" --gid "${APP_GID}" --no-create-home --shell /usr/sbin/nologin candidai \
-    && mkdir -p /app/logs /app/uploads/resumes \
-    && chown -R candidai:candidai /app/logs /app/uploads
+    && mkdir -p /app/logs /app/uploads/resumes /app/batch-exports \
+    && chown -R candidai:candidai /app/logs /app/uploads /app/batch-exports
 
 WORKDIR /app
 

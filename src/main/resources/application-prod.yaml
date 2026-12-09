@@ -8,8 +8,27 @@ server:
 spring:
   main:
     banner-mode: "off"
+  datasource:
+    password: ${DB_PASSWORD}
   jpa:
     show-sql: false
+  task:
+    execution:
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
 
 candidai:
   starter:
@@ -20,6 +39,8 @@ candidai:
       include-execution-time: false
       include-environment: false
   security:
+    seed-data:
+      enabled: false
     jwt:
       secret: ${JWT_SECRET}
       expiration-minutes: 60

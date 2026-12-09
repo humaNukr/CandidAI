@@ -12,14 +12,22 @@ WorkingDirectory=/opt/candidai
 EnvironmentFile=/etc/candidai/candidai.env
 ExecStart=/usr/bin/java --enable-preview -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -jar /opt/candidai/candidai.jar
 SuccessExitStatus=143
-TimeoutStopSec=35
+TimeoutStopSec=65
+LimitNOFILE=65536
+MemoryMax=1G
 Restart=always
 RestartSec=10
 NoNewPrivileges=true
-ProtectSystem=full
+ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=-/opt/candidai/logs -/opt/candidai/uploads
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=-/opt/candidai/logs -/opt/candidai/uploads -/opt/candidai/batch-exports
 
 [Install]
 WantedBy=multi-user.target
