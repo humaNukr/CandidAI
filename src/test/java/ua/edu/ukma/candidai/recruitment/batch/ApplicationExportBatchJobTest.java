@@ -10,6 +10,7 @@ import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -57,6 +58,9 @@ class ApplicationExportBatchJobTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcClient jdbcClient;
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
@@ -114,6 +118,15 @@ class ApplicationExportBatchJobTest {
         assertThat(lines.get(0)).contains("applicationId,vacancyId,vacancyTitle");
         assertThat(String.join("\n", lines)).contains("Alice Candidate", "a***@example.com", "Lead Cloud Architect");
         assertThat(String.join("\n", lines)).doesNotContain("broken@example.com");
+
+        // JDBC JobRepository (spring-boot-starter-batch-jdbc) persists execution metadata in PostgreSQL,
+        // so history and restart survive an application restart.
+        String persistedStatus = jdbcClient
+                .sql("SELECT status FROM batch_job_execution WHERE job_execution_id = :id")
+                .param("id", execution.getId())
+                .query(String.class)
+                .single();
+        assertThat(persistedStatus).isEqualTo(BatchStatus.COMPLETED.name());
     }
 
     @Test

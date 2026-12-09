@@ -8,6 +8,7 @@ import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import ua.edu.ukma.candidai.common.audit.annotation.AuditAction;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
@@ -36,7 +37,13 @@ public class BatchJobService {
     }
 
     public BatchJobExecutionResponse getExecution(Long executionId) {
-        JobExecution execution = jobRepository.getJobExecution(executionId);
+        JobExecution execution;
+        try {
+            execution = jobRepository.getJobExecution(executionId);
+        } catch (EmptyResultDataAccessException ex) {
+            // The JDBC JobRepository throws for an unknown id instead of returning null.
+            execution = null;
+        }
         if (execution == null) {
             throw new ResourceNotFoundException("Batch job execution not found: " + executionId);
         }

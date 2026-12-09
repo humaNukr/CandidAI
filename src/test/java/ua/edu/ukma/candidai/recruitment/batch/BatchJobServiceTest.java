@@ -11,6 +11,8 @@ import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.dao.EmptyResultDataAccessException;
+import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 
@@ -47,5 +49,15 @@ class BatchJobServiceTest {
         assertThatThrownBy(() -> batchJobService.launchApplicationExport(ApplicationStatus.APPLIED))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Failed to launch application export job");
+    }
+
+    @Test
+    @DisplayName("getExecution - should map EmptyResultDataAccessException to ResourceNotFoundException")
+    void givenUnknownExecutionId_getExecution_shouldThrowResourceNotFound() {
+        when(jobRepository.getJobExecution(999L)).thenThrow(new EmptyResultDataAccessException(1));
+
+        assertThatThrownBy(() -> batchJobService.getExecution(999L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("999");
     }
 }
