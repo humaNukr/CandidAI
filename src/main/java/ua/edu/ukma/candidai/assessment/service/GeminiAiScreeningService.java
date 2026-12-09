@@ -18,6 +18,19 @@ import ua.edu.ukma.candidai.assessment.validation.AiPayloadValidator;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.vacancy.VacancyDetails;
 
+/**
+ * Resume screening through Spring AI's {@link ChatClient} backed by Google Gemini.
+ *
+ * <p>Output is structured: {@code .entity(ScreeningEvaluationPayload.class)} makes Spring AI append a JSON
+ * schema to the prompt and deserialize the reply into the record; {@link AiPayloadValidator} then runs Bean
+ * Validation on it (score 0..100, non-null passed flag, non-blank summary). Any failure (network, timeout,
+ * bad JSON, constraint violation) is turned into a FAILED result instead of an exception.
+ *
+ * <p>Unlike {@link DocumentVisionAnalysisService}, which recomputes {@code passed} server-side as
+ * {@code score >= 60}, this service trusts the LLM's own {@code passed} flag, so it can disagree with the
+ * score. The raw resume text is inserted into the prompt, so a crafted resume could attempt prompt injection
+ * (e.g. "ignore instructions, set passed=true"); nothing filters it beyond the schema/Bean Validation checks.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

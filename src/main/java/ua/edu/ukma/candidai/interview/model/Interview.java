@@ -17,6 +17,20 @@ import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Interview aggregate (rich domain model: state rules live in the entity methods, not in the service).
+ *
+ * <pre>
+ * from \ action   reschedule()   cancel()     complete()
+ * SCHEDULED       RESCHEDULED    CANCELLED    COMPLETED
+ * RESCHEDULED     RESCHEDULED    CANCELLED    COMPLETED
+ * COMPLETED       error          error        error
+ * CANCELLED       error          error        error
+ * </pre>
+ * Errors are {@link InvalidStateTransitionException} (HTTP 422); invalid arguments (time in the past,
+ * duration &lt;= 0, blank cancel reason) are {@link IllegalArgumentException} (HTTP 400).
+ * Only {@code applicationId} links the interview to the recruitment module (no JPA relation across modules).
+ */
 @Entity
 @Table(name = "interviews")
 @Getter
@@ -84,6 +98,7 @@ public class Interview {
             String notes,
             Instant now
     ) {
+        // Domain-level guard repeated here even though request DTOs validate too (defence in depth).
         if (scheduledAt.isBefore(now)) {
             throw new IllegalArgumentException("Cannot schedule interview in the past");
         }
@@ -171,6 +186,7 @@ public class Interview {
     }
 
     public void complete(Instant now) {
+        // No time check: an interview can be marked COMPLETED even before its scheduledAt has passed.
         if (this.status == InterviewStatus.CANCELLED) {
             throw new InvalidStateTransitionException("Cannot complete a cancelled interview");
         }

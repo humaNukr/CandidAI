@@ -32,7 +32,7 @@ public class CandidateEvaluationServiceImpl implements CandidateEvaluationServic
 
     @Override
     @Transactional(readOnly = true)
-    @AuditAction(action = "EVALUATE_APPLICATION", description = "AI screening evaluation")
+    @AuditAction(action = "EVALUATE_APPLICATION", description = "Interview feedback evaluation")
     public EvaluationResult evaluateCandidate(UUID id) {
         log.debug("Starting candidate evaluation for application id: {}", id);
         Application application = applicationRepository.findById(id)
@@ -45,7 +45,9 @@ public class CandidateEvaluationServiceImpl implements CandidateEvaluationServic
         log.debug("Retrieved {} interview feedbacks for application id: {}", feedbacks.size(), id);
         List<InterviewFeedbackResponse> feedbackResponses = applicationMapper.toFeedbackResponseList(feedbacks);
 
-        // Select hiring-bar strategy dynamically based on the vacancy's job category via module API
+        // Strategy pattern: Spring injects every CandidateEvaluationStrategy bean into the list; the first one
+        // whose supports(category) matches the vacancy's JobCategory wins. The supports() predicates are
+        // mutually exclusive (ENGINEERING / MANAGEMENT / everything else), so list order does not matter.
         JobCategory category = vacancyApi.getVacancyCategory(application.getVacancyId());
         log.debug("Matching candidate evaluation strategy for category: {}", category);
         CandidateEvaluationStrategy strategy = evaluationStrategies.stream()

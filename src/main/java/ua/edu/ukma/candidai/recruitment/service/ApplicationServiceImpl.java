@@ -246,9 +246,15 @@ public class ApplicationServiceImpl implements ApplicationService {
         // Preserve existing comment and matchingScore if omitted (null) in the status-update request
         String comment = request.comment() != null ? request.comment() : existing.getComment();
         Integer matchingScore = request.matchingScore() != null ? request.matchingScore() : existing.getMatchingScore();
+        // Pipeline rules (APPLIED -> SCREENING -> INTERVIEW -> OFFER -> HIRED, REJECTED from any active stage)
+        // live in ApplicationStatus.canTransitionTo and are enforced inside the entity. The "REJECTED requires
+        // a comment" rule is a bean-validation rule (@ValidStatusUpdate) checked earlier, at the request boundary.
         existing.updateStatus(newStatus, matchingScore, comment, now);
 
-        // Enforce hiring bar: block advancing to OFFER when aggregated interview evaluation recommends REJECT
+        // Enforce hiring bar: block advancing to OFFER when aggregated interview evaluation recommends REJECT.
+        // The evaluation strategy is chosen by the vacancy's JobCategory (see CandidateEvaluationServiceImpl).
+        // Note: the managed entity is already mutated to OFFER at this point. That is safe only because the
+        // exception below is a RuntimeException, so @Transactional rolls back and the dirty entity is never flushed.
         if (newStatus == ApplicationStatus.OFFER) {
             EvaluationResult evaluation = candidateEvaluationService.evaluateCandidate(id);
             if (evaluation.recommendedDecision() == InterviewDecision.REJECT) {

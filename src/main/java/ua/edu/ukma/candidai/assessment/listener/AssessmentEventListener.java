@@ -14,7 +14,8 @@ public class AssessmentEventListener {
 
     private final AssessmentService assessmentService;
 
-    // Runs asynchronously after the recruitment transaction commits (Spring Modulith event).
+    // Runs asynchronously after the recruitment transaction commits (Spring Modulith event), so the new
+    // application row is already visible; @ApplicationModuleListener also opens a new transaction (REQUIRES_NEW).
     @ApplicationModuleListener
     public void onApplicationSubmitted(ApplicationSubmittedEvent event) {
         log.info("Async event received: Application {} submitted for vacancy {}. Running screening.",

@@ -1,6 +1,11 @@
+# Base configuration shared by all profiles; application-dev.yaml / application-prod.yaml override parts of it.
 server:
   port: ${PORT:8080}
+  # On SIGTERM stop accepting new requests and let in-flight ones finish (bounded by timeout-per-shutdown-phase).
   shutdown: graceful
+  # "native" = Tomcat's RemoteIpValve applies X-Forwarded-For / X-Forwarded-Proto, so client IP and https scheme
+  # are correct behind a reverse proxy. Headers are trusted only from the internal-proxies below (private
+  # ranges + localhost), so an external client cannot spoof its IP by sending the header itself.
   forward-headers-strategy: native
   tomcat:
     remoteip:
@@ -10,6 +15,8 @@ server:
       timeout: 30m
       cookie:
         name: CANDIDAI_SESSION_ID
+        # Session cookie (Thymeleaf UI only; the REST API is stateless JWT): not readable from JS, sent over
+        # https only when COOKIE_SECURE=true (prod default), and lax same-site as basic CSRF hardening.
         http-only: true
         secure: ${COOKIE_SECURE:false}
         same-site: lax
@@ -18,46 +25,63 @@ spring:
   application:
     name: CandidAI
   lifecycle:
+    # Upper bound for graceful shutdown before remaining requests are cut off.
     timeout-per-shutdown-phase: 30s
   servlet:
     multipart:
+      # Deliberately above the 10 MB business limit enforced by @ValidResumeFile / @ValidImageFile: files of
+      # 10-12 MB reach the validators and get a field-level validation error; only larger uploads are cut off by
+      # the container (MaxUploadSizeExceededException). Request size leaves room for the other form fields.
       max-file-size: 12MB
       max-request-size: 15MB
   jackson:
     deserialization:
+      # Spring's default ObjectMapper silently ignores unknown JSON fields; fail instead so typos and
+      # unexpected fields in request bodies return 400 "JSON Parsing Error" (GlobalExceptionHandler).
       FAIL_ON_UNKNOWN_PROPERTIES: true
   mvc:
+    # Framework MVC exceptions (404 no handler, 405, 415...) are also rendered as RFC 9457 ProblemDetail.
     problem-details:
       enabled: true
   web:
     error:
+      # Never leak stack traces or exception messages through the default /error response.
       include-stacktrace: never
       include-message: never
     resources:
+      # Content-hash versioned static URLs (e.g. app-<md5>.css) so browsers can cache them and still get updates.
       chain:
         enabled: true
         strategy:
           content:
             enabled: true
             paths: /**
+  # i18n: messages*.properties; with fallback-to-system-locale=false an unsupported locale falls back to the
+  # default messages.properties instead of whatever language the server OS happens to use.
   messages:
     basename: messages
     encoding: UTF-8
     fallback-to-system-locale: false
   thymeleaf:
     cache: true
+  # Java 21 virtual threads for Tomcat request handling and Spring's task executors: blocking I/O (DB, Gemini
+  # HTTP calls) no longer pins a platform thread, so many concurrent requests are cheap.
   threads:
     virtual:
       enabled: true
   ai:
     google:
       genai:
+        # Empty by default: without a key GoogleGenAiEnvironmentPostProcessor sets spring.ai.model.chat=none, a stub
+        # ChatModel is used and AI calls degrade to FAILED/FALLBACK results instead of breaking startup.
+        # Low temperature (below) = more deterministic scoring.
         api-key: ${GEMINI_API_KEY:}
         chat:
           options:
             model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
             temperature: 0.2
   task:
+    # On shutdown let running @Scheduled jobs finish (up to 30 s) instead of interrupting them mid-transaction.
     scheduling:
       thread-name-prefix: candidai-scheduler-
       shutdown:
@@ -71,6 +95,7 @@ spring:
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
+      # Liquibase owns the schema; Hibernate only checks at startup that entities match the tables.
       ddl-auto: validate
     show-sql: true
     properties:
@@ -80,10 +105,13 @@ spring:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
   batch:
     job:
+      # Do not run every Job bean at startup; the export job is launched on demand (BatchJobService / scheduler).
       enabled: false
     jdbc:
+      # Spring Batch metadata tables (BATCH_JOB_EXECUTION...) come from a Liquibase changeset instead.
       initialize-schema: never
 
+# OpenAPI / Swagger UI enabled by default; application-prod.yaml disables both.
 springdoc:
   api-docs:
     path: /v3/api-docs
@@ -95,7 +123,10 @@ springdoc:
 
 candidai:
   cors:
+    # "*" is tolerable only because CorsConfig sets allowCredentials=false (the API uses Bearer tokens, not
+    # cookies); set CORS_ALLOWED_ORIGINS to the real frontend origin(s) in production.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
+  # Own auto-configuration from the candidai-spring-boot-starter module (adds X-Application-Name etc. headers).
   starter:
     enabled: true
     environment: default
@@ -105,8 +136,12 @@ candidai:
       include-environment: true
   security:
     jwt:
+      # Fallback secret is for local/dev use only (it is public in the repo); application-prod.yaml uses
+      # ${JWT_SECRET} with no default, so prod refuses to start without it. JwtService requires >= 32 bytes.
       secret: ${JWT_SECRET:candidai-super-secret-jwt-key-for-hmac-sha-256-which-is-at-least-256-bits-long!}
       expiration-minutes: 60
+    # Demo accounts created at startup by SecurityDataInitializer (enabled unless seed-data.enabled=false,
+    # which application-prod.yaml sets). Passwords come from env vars with dev defaults.
     seed-data:
       accounts:
         - email: admin@candidai.com
@@ -133,6 +168,9 @@ candidai:
     retention-days: ${AUDIT_RETENTION_DAYS:90}
   ai:
     request-timeout-ms: ${GEMINI_TIMEOUT_MS:15000}
+  # Scheduler timings. Jobs not listed here use defaults from their @Value/@Scheduled annotations
+  # (stale applications: 04:00 daily, 30 days; interview reminders: every 30 min, 24 h window).
+  # Jobs that must run once per cluster are guarded by ShedLock (shedlock table, created by Liquibase).
   scheduler:
     funnel-metrics:
       fixed-delay-seconds: ${FUNNEL_METRICS_FIXED_DELAY_SECONDS:900}
@@ -141,6 +179,7 @@ candidai:
       fixed-delay-seconds: ${STORAGE_DIAGNOSTICS_FIXED_DELAY_SECONDS:900}
       initial-delay-seconds: ${STORAGE_DIAGNOSTICS_INITIAL_DELAY_SECONDS:900}
   batch:
+    # Nightly CSV export is opt-in (ApplicationExportScheduler exists only when scheduled-enabled=true).
     export:
       dir: ${BATCH_EXPORT_DIR:./build/batch-exports}
       scheduled-enabled: ${BATCH_EXPORT_SCHEDULED_ENABLED:false}
@@ -151,6 +190,7 @@ notification:
     template-name: mail/notification-email
     default-action-url: https://candidai.ukma.edu.ua
     default-recipient-name: there
+  # Mail and Telegram channels are off unless explicitly enabled (TelegramPollingService is conditional on it).
   telegram:
     enabled: ${TELEGRAM_ENABLED:false}
     bot-token: ${TELEGRAM_BOT_TOKEN:}
@@ -159,6 +199,9 @@ notification:
     connect-timeout-ms: 5000
     read-timeout-ms: 10000
 
+# Actuator: default profile exposes diagnostic endpoints (health/info public, the rest ADMIN-only via HTTP Basic
+# in ActuatorSecurityConfiguration); application-prod.yaml narrows exposure to health,info.
+# Health probes = /actuator/health/liveness|readiness; details are shown only to authorized ADMIN users.
 management:
   endpoints:
     web:

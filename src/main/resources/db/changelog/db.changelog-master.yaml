@@ -3,6 +3,10 @@ databaseChangeLog:
       file: db/changelog/changeset/V20260927_104600_setup_tables.sql
   - include:
       file: db/changelog/changeset/V20260928_170000_create_interviews_table.sql
+  # Seed data has no Liquibase "context"/label, so it runs in EVERY environment, prod included. It must stay:
+  # company c0000000-...-000000000003 is the DEFAULT_COMPANY_ID that Vacancy.create / CreateVacancyForm use
+  # when no company is given (companies.id is a FK of vacancies.company_id). Do not edit the .sql file itself:
+  # changing a formatted-SQL changeset body changes its checksum and fails validation on existing databases.
   - include:
       file: db/changelog/changeset/V20261005_100000_seed_e2e_data.sql
   - include:

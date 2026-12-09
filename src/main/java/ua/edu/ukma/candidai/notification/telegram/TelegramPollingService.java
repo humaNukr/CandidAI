@@ -20,6 +20,8 @@ public class TelegramPollingService {
     private final ObjectMapper objectMapper;
     private final TelegramOffsetHolder offsetHolder;
 
+    // No @SchedulerLock and the offset lives in memory: with several nodes each one would poll Telegram itself
+    // (Telegram allows only one getUpdates consumer per bot), so polling assumes a single instance.
     @Scheduled(fixedDelayString = "${notification.telegram.polling-interval-ms:5000}")
     public void pollUpdates() {
         try {

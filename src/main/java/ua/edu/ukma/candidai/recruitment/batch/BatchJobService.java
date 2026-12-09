@@ -62,6 +62,9 @@ public class BatchJobService {
         }
         JobParameters jobParameters = paramsBuilder.toJobParameters();
         try {
+            // Synchronous: the auto-configured JobOperator has no async TaskExecutor, so start() runs the whole job
+            // in the calling thread (the HTTP request thread for manual launches) and returns a finished execution.
+            // Acceptable for small exports; a large export would need an async launcher plus status polling.
             JobExecution execution = jobOperator.start(applicationExportJob, jobParameters);
             return BatchJobExecutionResponse.from(execution);
         } catch (JobExecutionException ex) {

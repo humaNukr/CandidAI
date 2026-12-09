@@ -15,6 +15,14 @@ import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.model.Application;
 import ua.edu.ukma.candidai.recruitment.repository.ApplicationRepository;
 
+/**
+ * Nightly job (04:00 Europe/Kyiv by default) that auto-REJECTS applications stuck in APPLIED or SCREENING
+ * whose {@code updatedAt} is older than {@code inactivity-days} (default 30).
+ *
+ * <p>ShedLock ({@code @SchedulerLock}) guarantees only one node runs it when several instances share the DB.
+ * The entity is modified directly via the repository, bypassing ApplicationService, so no
+ * ApplicationStatusChangedEvent is published and the candidate is NOT notified, and no @AuditAction is written.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -47,6 +55,7 @@ public class StaleApplicationsScheduler {
         List<Application> staleApplications = applicationRepository
                 .findByStatusInAndUpdatedAtBefore(STALE_ELIGIBLE_STATUSES, cutoff);
 
+        // APPLIED/SCREENING -> REJECTED is always a valid transition, so updateStatus cannot throw here.
         for (Application application : staleApplications) {
             application.updateStatus(ApplicationStatus.REJECTED, AUTO_REJECT_COMMENT, now);
         }
@@ -55,6 +64,7 @@ public class StaleApplicationsScheduler {
             applicationRepository.saveAll(staleApplications);
         }
 
+        // "archived" in the log means the applications were set to REJECTED; there is no separate ARCHIVED status.
         log.info("[SCHEDULER] StaleApplicationsJob: archived {} stale application(s) inactive since before {}",
                 staleApplications.size(), cutoff);
     }

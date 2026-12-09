@@ -5,22 +5,33 @@ import ch.qos.logback.core.pattern.CompositeConverter;
 
 import java.util.regex.Pattern;
 
+/**
+ * Logback converter that redacts secrets and phone numbers from log lines (registered in logback-spring.xml).
+ */
 public class MaskingMessageConverter extends CompositeConverter<ILoggingEvent> {
 
+    // key = "value" / key: 'value' for a sensitive key name (optionally quoted itself, as in JSON). Group 2 is
+    // the opening quote and \2 requires the same closing quote; escaped chars (\") inside are allowed, so the
+    // whole quoted value, including spaces, becomes ***.
     private static final Pattern QUOTED_SENSITIVE_PATTERN = Pattern.compile(
             "(?i)([\"']?(?:password|passwd|secret|passwordHash|token|apiKey|api-key)[\"']?\\s*[:=]\\s*)"
                     + "([\"'])((?:\\\\.|(?!\\2).)*)\\2"
     );
 
+    // key=value without quotes (e.g. "password=abc, ..."): the value runs until whitespace, quote, ',', '}' or ']'.
     private static final Pattern UNQUOTED_SENSITIVE_PATTERN = Pattern.compile(
             "(?i)([\"']?(?:password|passwd|secret|passwordHash|token|apiKey|api-key)[\"']?\\s*[:=]\\s*)"
                     + "([^\"'\\s,}\\]]+)"
     );
 
+    // "Bearer <token>": token chars cover base64url, JWT dots and '=' padding; replaced by "Bearer ***".
     private static final Pattern BEARER_TOKEN_PATTERN = Pattern.compile(
             "(?i)Bearer\\s+[A-Za-z0-9\\-._~+/]+=*"
     );
 
+    // Unseparated phone numbers standing alone (lookbehind/lookahead require a boundary such as space, quote or
+    // bracket, so UUIDs and longer digit runs are not touched). Group 1 = prefix (+380, local 0XX or another
+    // +country code), middle 3-6 digits are hidden, group 2 = last 4 digits: "+380501234567" -> "+380****4567".
     private static final Pattern PHONE_NUMBER_PATTERN = Pattern.compile(
             "(?<=\\s|^|[(\"':])(\\+380|0\\d{2}|\\+\\d{1,3})\\d{3,6}(\\d{4})(?=\\s|$|[)\"',;.]|$)"
     );

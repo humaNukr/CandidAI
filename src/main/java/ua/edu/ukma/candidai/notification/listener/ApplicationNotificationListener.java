@@ -8,6 +8,13 @@ import ua.edu.ukma.candidai.notification.service.NotificationDispatcher;
 import ua.edu.ukma.candidai.recruitment.ApplicationStatusChangedEvent;
 import ua.edu.ukma.candidai.recruitment.ApplicationSubmittedEvent;
 
+/**
+ * Notifies the candidate about submission and status changes of their application.
+ *
+ * <p>{@code @ApplicationModuleListener} = async + after-commit + new transaction (see ApplicationEventListener).
+ * No event publication registry is configured, so an event not yet handled when the app crashes is lost.
+ * Status changes made without the service (StaleApplicationsScheduler auto-reject) publish no event at all.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -139,7 +139,8 @@ public class DocumentVisionAnalysisService {
                     .contentType(normalizedContentType)
                     .status(AiAnalysisStatus.COMPLETED)
                     .matchingScore(completedPayload.matchingScore())
-                    // Enforce passing threshold (>= 60) server-side instead of trusting an LLM boolean.
+                    // Enforce passing threshold (>= 60) server-side instead of trusting an LLM boolean
+                    // (resume screening in GeminiAiScreeningService, by contrast, uses the LLM's flag).
                     .passed(completedPayload.matchingScore() >= PASSING_SCORE_THRESHOLD)
                     .summary(completedPayload.summary())
                     .category(completedPayload.documentCategory())

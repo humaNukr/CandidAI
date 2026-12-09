@@ -8,6 +8,10 @@ import ua.edu.ukma.candidai.interview.dto.InterviewSearchQuery;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+/**
+ * Class-level (cross-field) constraint for {@link InterviewSearchQuery}: a single-field annotation cannot see
+ * the other query parameters. Violations are reported under the synthetic "filter" key in the 400 response.
+ */
 public class InterviewSearchQueryValidator implements ConstraintValidator<ValidInterviewSearch, InterviewSearchQuery> {
 
     @Override

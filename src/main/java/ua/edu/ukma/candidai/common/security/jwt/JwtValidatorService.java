@@ -14,6 +14,12 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
+/**
+ * Verifies HS256 signature and expiry of access tokens issued by {@link JwtService} (same shared secret).
+ * Only the subject (email) is used; the "roles" claim is ignored because authorities are re-loaded from the
+ * database on every request. There are no refresh tokens and no revocation list: a token stays valid until
+ * it expires, unless the user is deleted (then the DB lookup fails and the request gets 401).
+ */
 @Service
 public class JwtValidatorService {
 
@@ -66,7 +72,9 @@ public class JwtValidatorService {
 
     private boolean isNotExpired(Claims claims) {
         Date expiration = claims.getExpiration();
-        // Use CommonGenerator clock so token expiration checks stay deterministic in tests.
+        // Secondary check: the JJWT parser above already rejects tokens expired by the real system clock
+        // (ExpiredJwtException). This one also rejects tokens without an "exp" claim and lets tests move the
+        // injectable CommonGenerator clock forward to simulate expiry.
         return expiration != null && expiration.toInstant().isAfter(commonGenerator.now());
     }
 }

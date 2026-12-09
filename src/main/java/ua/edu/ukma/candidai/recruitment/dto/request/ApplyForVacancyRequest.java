@@ -44,6 +44,11 @@ public record ApplyForVacancyRequest(
         @Size(max = 500, message = "Resume URL must not exceed 500 characters")
         String resumeUrl
 ) {
+    // Phone is optional: an empty string matches the first branch (null is skipped by @Pattern anyway).
+    // Otherwise: the lookahead requires 7-15 digits in total (E.164 maximum is 15) ignoring separators; then an
+    // optional '+', an optional 1-4 digit country code, and groups of 1-4 digits separated by '-', space, '.'
+    // or '/', with optional parentheses around a group (balance is not checked).
+    // Accepts e.g. "+380501234567", "+38 (050) 123-45-67", "050.123.4567"; rejects letters and too few digits.
     public static final String PHONE_REGEX
             = "^(?:$|(?=(?:\\D*\\d){7,15}\\D*$)\\+?[0-9]{1,4}?([-\\s./]?\\(?[0-9]{1,4}\\)?)+([-\\s./]?[0-9]{1,4})+)$";
 }

@@ -37,7 +37,10 @@ public class CommonResponseMetadataFilter extends OncePerRequestFilter {
             response.setHeader(HEADER_ENVIRONMENT, properties.environment());
         }
 
-        // Compute elapsed time in finally so the header is still written if downstream processing throws.
+        // Elapsed time is set in finally, i.e. after the controller has run. Caveat: if the response was already
+        // committed (body flushed, e.g. a large JSON body, a file download or sendError), headers can no longer
+        // change and the servlet container silently ignores this setHeader, so the header is best-effort only.
+        // It is reliably present for small buffered responses; a ContentCachingResponseWrapper would guarantee it.
         try {
             filterChain.doFilter(request, response);
         } finally {
