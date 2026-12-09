@@ -140,4 +140,20 @@ class JwtAuthenticationFilterTest {
         verify(filterChain, never()).doFilter(request, response);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
+
+    @Test
+    @DisplayName("doFilterInternal should reject blank Bearer token at filter boundary without calling validator")
+    void givenBlankBearerToken_doFilterInternal_shouldInvokeEntryPointWithoutValidator() throws Exception {
+        when(request.getHeader(HttpHeaders.AUTHORIZATION)).thenReturn("Bearer    ");
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(authenticationEntryPoint).commence(
+                eq(request),
+                eq(response),
+                argThat(ex -> ex instanceof BadCredentialsException)
+        );
+        verifyNoInteractions(jwtValidatorService, userDetailsService);
+        verify(filterChain, never()).doFilter(request, response);
+    }
 }

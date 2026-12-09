@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -39,6 +40,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Validated
 public class CompanyController {
+
+    private static final int MAX_SEARCH_NAME_LENGTH = 150;
 
     private final CompanyService companyService;
 
@@ -76,7 +79,7 @@ public class CompanyController {
     })
     @GetMapping
     public List<CompanySummaryResponse> getCompanies(
-            @RequestParam(name = "name", required = false) String name
+            @RequestParam(name = "name", required = false) @Size(max = MAX_SEARCH_NAME_LENGTH) String name
     ) {
         return companyService.getCompanies(name);
     }

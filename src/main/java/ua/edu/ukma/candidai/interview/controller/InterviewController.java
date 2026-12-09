@@ -8,23 +8,24 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import ua.edu.ukma.candidai.interview.dto.CancelInterviewRequest;
 import ua.edu.ukma.candidai.interview.dto.InterviewResponse;
+import ua.edu.ukma.candidai.interview.dto.InterviewSearchQuery;
 import ua.edu.ukma.candidai.interview.dto.RescheduleInterviewRequest;
 import ua.edu.ukma.candidai.interview.dto.ScheduleInterviewRequest;
-import ua.edu.ukma.candidai.interview.model.InterviewStatus;
 import ua.edu.ukma.candidai.interview.service.InterviewService;
 
 import java.net.URI;
@@ -81,11 +82,11 @@ public class InterviewController {
     @PreAuthorize("hasAnyRole('TECH_LEAD', 'RECRUITER', 'ADMIN')")
     @GetMapping
     public ResponseEntity<List<InterviewResponse>> getInterviews(
-            @RequestParam(required = false) UUID applicationId,
-            @RequestParam(required = false) UUID interviewerId,
-            @RequestParam(required = false) InterviewStatus status
+            @Valid @ParameterObject @ModelAttribute InterviewSearchQuery query
     ) {
-        return ResponseEntity.ok(interviewService.searchInterviews(applicationId, interviewerId, status));
+        return ResponseEntity.ok(interviewService.searchInterviews(
+                query.applicationId(), query.interviewerId(), query.status()
+        ));
     }
 
     @Operation(summary = "Reschedule interview", description = "Updates scheduled date/time and link")

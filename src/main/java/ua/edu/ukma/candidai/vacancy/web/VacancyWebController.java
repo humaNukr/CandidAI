@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.common.candidate.CandidateApplicationLookup;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
-import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.user.UserApi;
 import ua.edu.ukma.candidai.user.UserNotificationProfile;
 import ua.edu.ukma.candidai.vacancy.dto.response.VacancyResponse;
@@ -92,15 +91,9 @@ public class VacancyWebController {
     }
 
     @GetMapping("/{id}")
-    public String showVacancy(@PathVariable String id) {
-        // Validate UUID syntax and existence (404 on invalid/missing) before redirecting to the list.
-        UUID uuid;
-        try {
-            uuid = UUID.fromString(id);
-        } catch (IllegalArgumentException ex) {
-            throw new ResourceNotFoundException("Vacancy not found: " + id);
-        }
-        vacancyService.getVacancyById(uuid);
+    public String showVacancy(@PathVariable UUID id) {
+        // Invalid UUID syntax is mapped to 404 by WebExceptionAdvice before entering the controller.
+        vacancyService.getVacancyById(id);
         return "redirect:/vacancies";
     }
 

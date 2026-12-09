@@ -9,20 +9,27 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.ObjectMapper;
 import ua.edu.ukma.candidai.assessment.service.ResumeService;
 import ua.edu.ukma.candidai.assessment.service.parser.ResumeParsingService;
 import ua.edu.ukma.candidai.common.exception.GlobalExceptionHandler;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.storage.FileStorageService;
 
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.*;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -30,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ua.edu.ukma.candidai.assessment.AssessmentTestResources.*;
 
 @WebMvcTest(ResumeController.class)
 @Import({GlobalExceptionHandler.class, ResumeService.class})
@@ -41,6 +49,9 @@ class ResumeControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @MockitoBean
     private FileStorageService fileStorageService;
@@ -96,11 +107,18 @@ class ResumeControllerTest {
         MockMultipartFile emptyFile = new MockMultipartFile(
                 "file", "empty.pdf", MediaType.APPLICATION_PDF_VALUE, new byte[0]
         );
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", "Cannot upload empty file"),
+                UPLOAD_URL
+        );
 
-        mockMvc.perform(multipart(UPLOAD_URL).file(emptyFile))
+        MvcResult result = mockMvc.perform(multipart(UPLOAD_URL).file(emptyFile))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.detail").value("Cannot upload empty file"));
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        verifyNoInteractions(fileStorageService, resumeParsingService);
     }
 
     @Test
@@ -172,14 +190,38 @@ class ResumeControllerTest {
         MockMultipartFile largeFile = new MockMultipartFile(
                 "file", "large.pdf", MediaType.APPLICATION_PDF_VALUE, largeContent
         );
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", "File size exceeds 10MB limit"),
+                UPLOAD_URL
+        );
 
-        mockMvc.perform(multipart(UPLOAD_URL).file(largeFile))
+        MvcResult result = mockMvc.perform(multipart(UPLOAD_URL).file(largeFile))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.detail").value("File size exceeds 10MB limit"));
+                .andReturn();
 
-        verify(fileStorageService, never()).storeFile(any());
-        verify(resumeParsingService, never()).parse(any(), any());
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        verifyNoInteractions(fileStorageService, resumeParsingService);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/resumes/upload - should return 400 Bad Request for unsupported content type")
+    void givenUnsupportedContentType_uploadResume_shouldReturn400BadRequest() throws Exception {
+        MockMultipartFile textFile = new MockMultipartFile(
+                "file", "notes.txt", MediaType.TEXT_PLAIN_VALUE, "plain text".getBytes()
+        );
+        ProblemDetail expected = expectedValidationProblemDetail(
+                Map.of("file", "Unsupported resume format: text/plain. Supported formats: PDF, DOCX"),
+                UPLOAD_URL
+        );
+
+        MvcResult result = mockMvc.perform(multipart(UPLOAD_URL).file(textFile))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+        verifyNoInteractions(fileStorageService, resumeParsingService);
     }
 
     @Test

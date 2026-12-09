@@ -60,10 +60,10 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional(readOnly = true)
-    // Normalize filter keys (trimmed lowercase or 'ALL') so equivalent searches share cache entries.
+    // Normalize filter keys (trimmed lowercase or 'ALL') so blank and omitted searches share cache entries.
     @Cacheable(
             value = CacheConfig.COMPANIES_LIST_CACHE,
-            key = "#name == null ? 'ALL' : #name.trim().toLowerCase()"
+            key = "#name == null || #name.isBlank() ? 'ALL' : #name.trim().toLowerCase()"
     )
     public List<CompanySummaryResponse> getCompanies(String name) {
         List<Company> companies;

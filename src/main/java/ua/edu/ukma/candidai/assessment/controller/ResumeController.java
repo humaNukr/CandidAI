@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import ua.edu.ukma.candidai.assessment.dto.UploadResumeResponse;
 import ua.edu.ukma.candidai.assessment.service.ResumeService;
+import ua.edu.ukma.candidai.assessment.validation.ValidResumeFile;
 
 @Tag(name = "Assessments", description = "AI Candidate resume screening and assessment operations")
 @Slf4j
@@ -41,7 +42,9 @@ public class ResumeController {
     })
     @PreAuthorize("hasAnyRole('CANDIDATE', 'RECRUITER', 'ADMIN')")
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<UploadResumeResponse> uploadResume(@RequestParam("file") MultipartFile file) {
+    public ResponseEntity<UploadResumeResponse> uploadResume(
+            @RequestParam("file") @ValidResumeFile MultipartFile file
+    ) {
         log.info("Received resume upload request: originalName={}, size={} bytes, contentType={}",
                 file.getOriginalFilename(), file.getSize(), file.getContentType());
         return ResponseEntity.ok(resumeService.upload(file));

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +41,8 @@ import ua.edu.ukma.candidai.assessment.validation.ValidImageFile;
 public class AssessmentController {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_CONTEXT_LENGTH = 1000;
+    private static final int MAX_CONTENT_TYPE_LENGTH = 100;
 
     private final AssessmentService assessmentService;
     private final DocumentVisionAnalysisService documentVisionAnalysisService;
@@ -87,7 +90,7 @@ public class AssessmentController {
             @RequestParam("file") @ValidImageFile MultipartFile file,
             @RequestParam(value = "applicationId", required = false) UUID applicationId,
             @RequestParam(value = "vacancyId", required = false) UUID vacancyId,
-            @RequestParam(value = "context", required = false) String context
+            @RequestParam(value = "context", required = false) @Size(max = MAX_CONTEXT_LENGTH) String context
     ) {
         // Optional applicationId/vacancyId link standalone or application-scoped vision analyses.
         return documentVisionAnalysisService.analyzeDocument(file, applicationId, vacancyId, context);
@@ -106,7 +109,7 @@ public class AssessmentController {
     @GetMapping("/assessments/history")
     public Page<AiAnalysisHistoryItem> getAnalysisHistory(
             @RequestParam(required = false) AiAnalysisStatus status,
-            @RequestParam(required = false) String contentType,
+            @RequestParam(required = false) @Size(max = MAX_CONTENT_TYPE_LENGTH) String contentType,
             @ParameterObject
             @PageableDefault(size = DEFAULT_PAGE_SIZE, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable
