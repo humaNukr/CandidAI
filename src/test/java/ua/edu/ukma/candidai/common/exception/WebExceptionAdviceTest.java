@@ -93,7 +93,7 @@ class WebExceptionAdviceTest {
 
     @Test
     @DisplayName("MaxUploadSizeExceededException should render the 4xx page with 413 status")
-    void givenOversizedUpload_shouldRenderContentTooLargePage() throws Exception {
+    void givenOversizedUpload_handleMaxUploadSize_shouldRenderContentTooLargePage() throws Exception {
         mockMvc.perform(get("/test/max-upload-size"))
                 .andExpect(status().isContentTooLarge())
                 .andExpect(view().name("error/4xx"))

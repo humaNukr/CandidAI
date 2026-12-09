@@ -24,7 +24,8 @@ public class LocaleSwitchModelAdvice {
     @ModelAttribute
     public void populateLocaleSwitchUrls(HttpServletRequest request, Model model) {
         String uri = request.getRequestURI();
-        if (uri == null || uri.startsWith("/api/") || uri.startsWith("/actuator/") || uri.startsWith("/v3/")) {
+        if (uri == null || uri.startsWith("/api/") || uri.startsWith("/actuator/")
+                || uri.startsWith("/v3/") || uri.startsWith("/swagger-ui")) {
             return;
         }
         // Servlet error dispatches resolve requestURI to /error; fall back to /vacancies instead.
@@ -33,9 +34,21 @@ public class LocaleSwitchModelAdvice {
             model.addAttribute("langUrlEn", DEFAULT_ERROR_LANG_BASE + "?lang=en");
             return;
         }
-        String baseUri = uri.isEmpty() ? "/" : uri;
+        String baseUri = normalizeSameOriginPath(uri);
         model.addAttribute("langUrlUk", buildLangUrl(request, baseUri, "uk"));
         model.addAttribute("langUrlEn", buildLangUrl(request, baseUri, "en"));
+    }
+
+    private static String normalizeSameOriginPath(String uri) {
+        if (uri.isEmpty()) {
+            return "/";
+        }
+        // Strip extra leading slashes so generated hrefs stay same-origin paths rather than protocol-relative URLs.
+        String normalized = uri;
+        while (normalized.startsWith("//")) {
+            normalized = normalized.substring(1);
+        }
+        return normalized;
     }
 
     private static String buildLangUrl(HttpServletRequest request, String uri, String lang) {

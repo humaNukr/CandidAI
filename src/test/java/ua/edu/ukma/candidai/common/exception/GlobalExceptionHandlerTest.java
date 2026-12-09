@@ -160,6 +160,7 @@ class GlobalExceptionHandlerTest {
         assertThat(problem.getTitle()).isEqualTo("Bad Request");
         assertThat(problem.getDetail()).contains("Stream closed");
         assertThat(problem.getType()).isEqualTo(URI.create("https://candidai.ukma.edu.ua/errors/bad-request"));
+        assertThat(problem.getProperties()).containsKey("timestamp");
     }
 
     @Test
@@ -173,6 +174,7 @@ class GlobalExceptionHandlerTest {
         assertThat(problem.getTitle()).isEqualTo("Operation State Error");
         assertThat(problem.getDetail()).isEqualTo("AI screening is unavailable");
         assertThat(problem.getType()).isEqualTo(URI.create("https://candidai.ukma.edu.ua/errors/conflict"));
+        assertThat(problem.getProperties()).containsKey("timestamp");
     }
 
     @Test
@@ -185,6 +187,7 @@ class GlobalExceptionHandlerTest {
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
         assertThat(problem.getTitle()).isEqualTo("Data Integrity Conflict");
         assertThat(problem.getType()).isEqualTo(URI.create("https://candidai.ukma.edu.ua/errors/conflict"));
+        assertThat(problem.getProperties()).containsKey("timestamp");
     }
 
     @Test

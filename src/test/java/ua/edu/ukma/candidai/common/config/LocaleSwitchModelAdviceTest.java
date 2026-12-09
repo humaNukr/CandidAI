@@ -53,6 +53,17 @@ class LocaleSwitchModelAdviceTest {
     }
 
     @Test
+    void givenProtocolRelativePath_populateLocaleSwitchUrls_shouldCollapseLeadingSlashes() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "//evil.example/vacancies");
+        ConcurrentModel model = new ConcurrentModel();
+
+        advice.populateLocaleSwitchUrls(request, model);
+
+        assertThat(model.getAttribute("langUrlUk")).isEqualTo("/evil.example/vacancies?lang=uk");
+        assertThat(model.getAttribute("langUrlEn")).isEqualTo("/evil.example/vacancies?lang=en");
+    }
+
+    @Test
     void givenApiRequest_populateLocaleSwitchUrls_shouldSkipModelAttributes() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/vacancies");
         ConcurrentModel model = new ConcurrentModel();

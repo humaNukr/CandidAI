@@ -34,6 +34,7 @@ public final class AssessmentTestResources {
             = "Непідтримуваний або пошкоджений формат зображення. Дозволені формати: image/png, image/jpeg, image/webp";
     public static final String CONTENT_MISMATCH_ERROR
             = "Вміст файлу не відповідає задекларованому формату зображення";
+    public static final String FILE_TOO_LARGE_ERROR = "Розмір файлу перевищує ліміт у 10 МБ";
     public static final byte[] SAMPLE_PNG_BYTES = {
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D
     };

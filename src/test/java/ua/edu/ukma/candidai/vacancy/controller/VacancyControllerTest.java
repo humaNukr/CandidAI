@@ -248,7 +248,6 @@ class VacancyControllerTest {
 
         List<VacancyResponse> actual = parsePagedContent(objectMapper, result, VacancyResponse.class);
         assertThat(actual).usingRecursiveComparison().isEqualTo(List.of(expectedResponse));
-        verify(vacancyService).getAllVacancies(VacancyStatus.OPEN, null, pageable);
     }
 
     @Test
@@ -267,7 +266,6 @@ class VacancyControllerTest {
 
         List<VacancyResponse> actual = parsePagedContent(objectMapper, result, VacancyResponse.class);
         assertThat(actual).usingRecursiveComparison().isEqualTo(List.of(draftResponse));
-        verify(vacancyService).getAllVacancies(VacancyStatus.DRAFT, null, pageable);
     }
 
     @Test

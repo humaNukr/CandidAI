@@ -155,7 +155,7 @@ class AssessmentWebControllerTest {
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(ASSESSMENTS_URL))
-                .andExpect(flash().attribute("errorMessage", "Розмір файлу перевищує ліміт у 10 МБ"));
+                .andExpect(flash().attribute("errorMessage", FILE_TOO_LARGE_ERROR));
     }
 
     @Test
