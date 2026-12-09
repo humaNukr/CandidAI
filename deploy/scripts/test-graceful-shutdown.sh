@@ -48,12 +48,19 @@ echo -e "Target PID:  ${BOLD}${YELLOW}${PID}${NC}"
 echo -e "Target Port: ${BOLD}${YELLOW}${PORT}${NC}"
 echo -e "Process CMD: $(ps -p "${PID}" -o command= | head -n 1 | cut -c 1-80)..."
 
+FAILED=0
+INITIAL_CHECK_LABEL="✓ VERIFIED (HTTP 200)"
+CONN_STOP_LABEL="✓ VERIFIED (New requests rejected)"
+IN_FLIGHT_LABEL=""
+
 echo -e "\n${BLUE}[PHASE 1] Pre-shutdown Health Check...${NC}"
 INITIAL_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${PORT}/vacancies" || echo "000")
 if [[ "${INITIAL_STATUS}" == "200" ]]; then
     echo -e "${GREEN}✓ Application is healthy and accepting traffic (HTTP 200).${NC}"
 else
     echo -e "${RED}[WARN] Application returned HTTP ${INITIAL_STATUS} on /vacancies.${NC}"
+    INITIAL_CHECK_LABEL="${RED}✗ FAILED (HTTP ${INITIAL_STATUS})${NC}"
+    FAILED=1
 fi
 
 echo -e "\n${BLUE}[PHASE 2] Initiating In-Flight Request and Sending SIGTERM (Signal 15)...${NC}"
@@ -79,7 +86,9 @@ fi
 if [[ "${NEW_REQUEST_CODE}" == "REFUSED" || "${NEW_REQUEST_CODE}" == "503" ]]; then
     echo -e "${GREEN}✓ New connections successfully rejected or dropped immediately (Result: ${NEW_REQUEST_CODE}).${NC}"
 else
-    echo -e "${YELLOW}[INFO] Response for post-SIGTERM request: ${NEW_REQUEST_CODE}${NC}"
+    echo -e "${RED}✗ Expected REFUSED or 503 for post-SIGTERM request, got: ${NEW_REQUEST_CODE}${NC}"
+    CONN_STOP_LABEL="${RED}✗ FAILED (HTTP ${NEW_REQUEST_CODE})${NC}"
+    FAILED=1
 fi
 
 echo -e "\n${BLUE}[PHASE 4] Verifying in-flight request completed safely...${NC}"
@@ -90,13 +99,16 @@ rm -f "${IN_FLIGHT_RESPONSE_FILE}" "${IN_FLIGHT_RESPONSE_FILE}.code"
 
 if [[ "${IN_FLIGHT_HTTP_CODE}" == "200" ]]; then
     echo -e "${GREEN}✓ In-flight request finished with HTTP 200 OK without connection abort!${NC}"
+    IN_FLIGHT_LABEL="${GREEN}✓ VERIFIED (HTTP 200 without 502)${NC}"
 else
     echo -e "${RED}✗ In-flight request failed with code: ${IN_FLIGHT_HTTP_CODE}${NC}"
+    IN_FLIGHT_LABEL="${RED}✗ FAILED (HTTP ${IN_FLIGHT_HTTP_CODE})${NC}"
+    FAILED=1
 fi
 
 echo -e "\n${BLUE}[PHASE 5] Awaiting JVM termination...${NC}"
 TIMEOUT_COUNT=0
-MAX_TIMEOUT=35
+MAX_TIMEOUT=65
 
 while kill -0 "${PID}" 2>/dev/null; do
     sleep 1
@@ -113,9 +125,15 @@ echo -e "${GREEN}✓ Process ${PID} terminated within ${TIMEOUT_COUNT} seconds.$
 echo -e "\n${BLUE}======================================================================${NC}"
 echo -e "${BLUE}                   GRACEFUL SHUTDOWN AUDIT RESULTS                    ${NC}"
 echo -e "${BLUE}======================================================================${NC}"
-echo -e "1. Pre-shutdown active state:         ${GREEN}✓ VERIFIED (HTTP 200)${NC}"
+echo -e "1. Pre-shutdown active state:         ${GREEN}${INITIAL_CHECK_LABEL}${NC}"
 echo -e "2. SIGTERM signal handling:           ${GREEN}✓ VERIFIED (Signal 15 sent)${NC}"
-echo -e "3. Embedded Tomcat connection stop:   ${GREEN}✓ VERIFIED (New requests rejected)${NC}"
-echo -e "4. In-flight request completion:      ${GREEN}✓ VERIFIED (HTTP ${IN_FLIGHT_HTTP_CODE} without 502)${NC}"
-echo -e "5. Clean process termination:         ${GREEN}✓ VERIFIED (Clean exit within grace period)${NC}"
+echo -e "3. Embedded Tomcat connection stop:   ${GREEN}${CONN_STOP_LABEL}${NC}"
+echo -e "4. In-flight request completion:      ${IN_FLIGHT_LABEL}"
+echo -e "5. Clean process termination:         ${GREEN}✓ VERIFIED (Clean exit within ${TIMEOUT_COUNT}s)${NC}"
+
+if [[ "${FAILED}" -ne 0 ]]; then
+    echo -e "\n${RED}${BOLD}✗ GRACEFUL SHUTDOWN VERIFICATION FAILED!${NC}"
+    exit 1
+fi
+
 echo -e "\n${GREEN}${BOLD}✓ ALL GRACEFUL SHUTDOWN CRITERIA MET SUCCESSFULLY!${NC}"

@@ -12,9 +12,11 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.net.URI;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -179,6 +181,23 @@ class GlobalExceptionHandlerTest {
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
         assertThat(problem.getTitle()).isEqualTo("Internal Server Error");
         assertThat(problem.getDetail()).isEqualTo("An unexpected internal error occurred");
+    }
+
+    @Test
+    @DisplayName("handleTypeMismatch should fall back to generic key when parameter name is null")
+    void givenNullNameTypeMismatch_handleTypeMismatch_shouldUseFallbackKey() throws Exception {
+        MethodParameter param = new MethodParameter(
+                GlobalExceptionHandlerTest.class.getDeclaredMethod("dummyMethod", String.class), 0
+        );
+        MethodArgumentTypeMismatchException ex = new MethodArgumentTypeMismatchException(
+                "abc", UUID.class, null, param, new IllegalArgumentException("bad uuid")
+        );
+
+        ProblemDetail problem = handler.handleTypeMismatch(ex);
+
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(problem.getProperties())
+                .containsEntry("errors", Map.of("parameter", "Invalid value: abc"));
     }
 
     @Test

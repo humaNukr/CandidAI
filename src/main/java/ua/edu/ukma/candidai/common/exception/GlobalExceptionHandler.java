@@ -32,6 +32,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Translates exceptions thrown by REST controllers into RFC 9457 {@link ProblemDetail} responses.
@@ -94,7 +95,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        return buildValidationProblemDetail(Map.of(ex.getName(), "Invalid value: " + ex.getValue()));
+        String field = Objects.requireNonNullElse(ex.getName(), "parameter");
+        return buildValidationProblemDetail(Map.of(field, "Invalid value: " + ex.getValue()));
     }
 
     @ExceptionHandler({ServletRequestBindingException.class, MissingServletRequestPartException.class})

@@ -6,6 +6,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -56,7 +57,11 @@ public class WebExceptionAdvice {
         return NOT_FOUND_VIEW;
     }
 
-    @ExceptionHandler({DuplicateResourceException.class, DataIntegrityViolationException.class})
+    @ExceptionHandler({
+            DuplicateResourceException.class,
+            DataIntegrityViolationException.class,
+            OptimisticLockingFailureException.class
+    })
     public String handleConflict(RuntimeException ex, Model model, HttpServletResponse response) {
         return clientError(HttpStatus.CONFLICT, ex, model, response);
     }

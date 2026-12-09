@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -63,6 +64,15 @@ class WebExceptionAdviceTest {
     }
 
     @Test
+    @DisplayName("OptimisticLockingFailureException should render the 4xx page with 409 status")
+    void givenOptimisticLockingFailure_shouldRenderConflictPage() throws Exception {
+        mockMvc.perform(get("/test/optimistic-lock"))
+                .andExpect(status().isConflict())
+                .andExpect(view().name("error/4xx"))
+                .andExpect(model().attribute("status", 409));
+    }
+
+    @Test
     @DisplayName("InvalidStateTransitionException should render the 4xx page with 422 status")
     void givenInvalidTransition_shouldRenderUnprocessablePage() throws Exception {
         mockMvc.perform(get("/test/transition"))
@@ -101,6 +111,11 @@ class WebExceptionAdviceTest {
         @GetMapping("/test/integrity")
         String integrity() {
             throw new DataIntegrityViolationException("unique violation");
+        }
+
+        @GetMapping("/test/optimistic-lock")
+        String optimisticLock() {
+            throw new OptimisticLockingFailureException("concurrent update");
         }
 
         @GetMapping("/test/transition")

@@ -125,6 +125,10 @@ candidai:
           full-name: Candidate User
           password: ${SEED_CANDIDATE_PASSWORD:CandidatePass123!}
           role: CANDIDATE
+    bootstrap-admin:
+      email: ${BOOTSTRAP_ADMIN_EMAIL:}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+      full-name: ${BOOTSTRAP_ADMIN_NAME:System Administrator}
   audit:
     retention-days: ${AUDIT_RETENTION_DAYS:90}
   ai:

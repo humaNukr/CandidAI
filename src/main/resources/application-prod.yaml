@@ -8,8 +8,27 @@ server:
 spring:
   main:
     banner-mode: "off"
+  datasource:
+    password: ${DB_PASSWORD}
   jpa:
     show-sql: false
+  task:
+    execution:
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
 
 candidai:
   starter:
@@ -20,28 +39,11 @@ candidai:
       include-execution-time: false
       include-environment: false
   security:
+    seed-data:
+      enabled: false
     jwt:
       secret: ${JWT_SECRET}
       expiration-minutes: 60
-    # In production demo-account passwords must come from the environment; accounts without one are skipped.
-    seed-data:
-      accounts:
-        - email: admin@candidai.com
-          full-name: Admin User
-          password: ${SEED_ADMIN_PASSWORD:}
-          role: ADMIN
-        - email: recruiter@candidai.com
-          full-name: Recruiter User
-          password: ${SEED_RECRUITER_PASSWORD:}
-          role: RECRUITER
-        - email: techlead@candidai.com
-          full-name: Tech Lead User
-          password: ${SEED_TECH_LEAD_PASSWORD:}
-          role: TECH_LEAD
-        - email: candidate@candidai.com
-          full-name: Candidate User
-          password: ${SEED_CANDIDATE_PASSWORD:}
-          role: CANDIDATE
 
 logging:
   level:
