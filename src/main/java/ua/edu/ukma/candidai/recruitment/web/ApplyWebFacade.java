@@ -25,6 +25,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ApplyWebFacade {
 
+    private static final long MAX_RESUME_SIZE_BYTES = 10L * 1024 * 1024;
+    private static final String STORAGE_URL_PREFIX = "https://storage.candidai.ukma.edu.ua/resumes/";
+
     private final ApplicationService applicationService;
     private final FileStorageService fileStorageService;
     private final UserApi userApi;
@@ -108,8 +111,17 @@ public class ApplyWebFacade {
 
     private String resolveResumeUrl(ApplyForm form) {
         if (form.resumeFile() != null && !form.resumeFile().isEmpty()) {
+            if (form.resumeFile().getSize() > MAX_RESUME_SIZE_BYTES) {
+                throw new IllegalArgumentException("Resume file size must not exceed 10 MB");
+            }
+            String name = form.resumeFile().getOriginalFilename();
+            String lower = name != null ? name.toLowerCase(java.util.Locale.ROOT) : "";
+            if (!lower.endsWith(".pdf") && !lower.endsWith(".docx")) {
+                throw new IllegalArgumentException("Only PDF and DOCX resume files are supported");
+            }
             String storedFileName = fileStorageService.storeFile(form.resumeFile());
-            return "/api/v1/resumes/download/" + storedFileName;
+            // Full URL satisfies @URL on forms/DTOs; DefaultResumeContentExtractor reads the last segment.
+            return STORAGE_URL_PREFIX + storedFileName;
         }
         return form.resumeUrl();
     }

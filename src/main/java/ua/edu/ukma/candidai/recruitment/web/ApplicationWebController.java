@@ -68,6 +68,15 @@ public class ApplicationWebController {
             Locale locale) {
 
         String email = currentEmail(authentication);
+        boolean hasFile = form.resumeFile() != null && !form.resumeFile().isEmpty();
+        boolean hasUrl = form.resumeUrl() != null && !form.resumeUrl().isBlank();
+        if (!hasFile && !hasUrl && !bindingResult.hasFieldErrors("resumeUrl")) {
+            bindingResult.rejectValue(
+                    "resumeUrl",
+                    "application.resumeUrl.required",
+                    message("application.resumeUrl.required", locale)
+            );
+        }
         if (bindingResult.hasErrors()) {
             populateVacancyDetails(vacancyId, model);
             populateEditState(applyWebFacade.loadEditState(vacancyId, email), model);
