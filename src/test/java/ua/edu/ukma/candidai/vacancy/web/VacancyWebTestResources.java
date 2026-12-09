@@ -148,6 +148,33 @@ public final class VacancyWebTestResources {
             Instant.parse("2026-10-01T12:00:00Z")
     );
 
+    public static final VacancyResponse DRAFT_VACANCY_RESPONSE = new VacancyResponse(
+            UUID.fromString("33333333-3333-3333-3333-333333333333"),
+            RECRUITER_ID,
+            RECRUITER_ID,
+            null,
+            "Hidden Draft Role",
+            JobCategory.ENGINEERING,
+            "Backend",
+            "Middle",
+            3,
+            "Internal draft description not yet public.",
+            List.of("Java 25"),
+            List.of(),
+            EnglishLevel.B2,
+            new BigDecimal("3500.00"),
+            new BigDecimal("4500.00"),
+            "USD",
+            EmploymentType.FULL_TIME,
+            LocationType.REMOTE,
+            "Kyiv",
+            VacancyStatus.DRAFT,
+            null,
+            null,
+            Instant.parse("2026-10-01T12:00:00Z"),
+            Instant.parse("2026-10-01T12:00:00Z")
+    );
+
     public static final VacancyResponse XSS_VACANCY_RESPONSE = new VacancyResponse(
             UUID.fromString("22222222-2222-2222-2222-222222222222"),
             RECRUITER_ID,

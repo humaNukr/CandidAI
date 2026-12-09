@@ -40,7 +40,7 @@ class AdminBootstrapInitializerTest {
         );
         User expected = expectedBootstrappedAdmin();
 
-        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+        when(userRepository.existsByRoleAndPasswordHashIsNotNull(UserRole.ADMIN)).thenReturn(false);
         when(userRepository.existsByEmailIgnoreCase(BOOTSTRAP_ADMIN_NORMALIZED_EMAIL)).thenReturn(false);
         when(passwordEncoder.encode(BOOTSTRAP_ADMIN_PASSWORD)).thenReturn(ENCODED_ADMIN_PASSWORD);
         when(commonGenerator.uuid()).thenReturn(BOOTSTRAP_ADMIN_ID);
@@ -85,7 +85,7 @@ class AdminBootstrapInitializerTest {
     }
 
     @Test
-    void givenExistingAdminRole_run_shouldSkipProvisioning() {
+    void givenExistingLoginCapableAdmin_run_shouldSkipProvisioning() {
         BootstrapAdminProperties properties = new BootstrapAdminProperties(
                 BOOTSTRAP_ADMIN_EMAIL,
                 BOOTSTRAP_ADMIN_PASSWORD,
@@ -95,7 +95,7 @@ class AdminBootstrapInitializerTest {
                 userRepository, passwordEncoder, commonGenerator, properties
         );
 
-        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(true);
+        when(userRepository.existsByRoleAndPasswordHashIsNotNull(UserRole.ADMIN)).thenReturn(true);
 
         initializer.run(new DefaultApplicationArguments());
 
@@ -113,7 +113,7 @@ class AdminBootstrapInitializerTest {
                 userRepository, passwordEncoder, commonGenerator, properties
         );
 
-        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+        when(userRepository.existsByRoleAndPasswordHashIsNotNull(UserRole.ADMIN)).thenReturn(false);
         when(userRepository.existsByEmailIgnoreCase(BOOTSTRAP_ADMIN_NORMALIZED_EMAIL)).thenReturn(true);
 
         initializer.run(new DefaultApplicationArguments());

@@ -67,6 +67,31 @@ public final class IntegrationTestResources {
         );
     }
 
+    public static CreateVacancyRequest aDraftCreateVacancyRequest() {
+        return new CreateVacancyRequest(
+                SEED_RECRUITER_ID,
+                SEED_RECRUITER_ID,
+                SEED_COMPANY_ID,
+                VacancyStatus.DRAFT,
+                "Internal Staff Engineer",
+                JobCategory.ENGINEERING,
+                "Platform",
+                "Senior",
+                5,
+                "Internal draft vacancy for recruitment team review.",
+                List.of("Java 25", "Spring Boot"),
+                List.of("Docker"),
+                EnglishLevel.B2,
+                new BigDecimal("4000.00"),
+                new BigDecimal("6000.00"),
+                "USD",
+                EmploymentType.FULL_TIME,
+                LocationType.REMOTE,
+                "Kyiv, Ukraine",
+                Instant.now().plus(Duration.ofDays(30))
+        );
+    }
+
     public static CreateVacancyRequest anInvalidCreateVacancyRequest() {
         return new CreateVacancyRequest(
                 SEED_RECRUITER_ID,

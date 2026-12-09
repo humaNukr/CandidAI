@@ -218,4 +218,27 @@ class VacancyCrudIntegrationTest {
 
         assertThat(isDeleted).isTrue();
     }
+
+    @Test
+    @WithMockUser(username = "author@candidai.ua", roles = "RECRUITER")
+    void givenDraftVacancy_getVacancyByIdAsAnonymous_shouldReturn404() throws Exception {
+        CreateVacancyRequest draftRequest = aDraftCreateVacancyRequest();
+
+        MvcResult createResult = mockMvc.perform(post(VACANCIES_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(draftRequest)))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        VacancyResponse created = objectMapper.readValue(
+                createResult.getResponse().getContentAsString(),
+                VacancyResponse.class
+        );
+
+        mockMvc.perform(get(VACANCIES_URL + "/" + created.id()).with(anonymous()))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get(VACANCIES_URL + "/" + created.id()))
+                .andExpect(status().isOk());
+    }
 }

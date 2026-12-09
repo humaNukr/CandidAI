@@ -14,6 +14,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
@@ -148,6 +150,32 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("handleIoError should return 400 Bad Request ProblemDetail")
+    void givenUncheckedIoException_handleIoError_shouldReturn400ProblemDetail() {
+        UncheckedIOException ex = new UncheckedIOException(new IOException("Stream closed"));
+
+        ProblemDetail problem = handler.handleIoError(ex);
+
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(problem.getTitle()).isEqualTo("Bad Request");
+        assertThat(problem.getDetail()).contains("Stream closed");
+        assertThat(problem.getType()).isEqualTo(URI.create("https://candidai.ukma.edu.ua/errors/bad-request"));
+    }
+
+    @Test
+    @DisplayName("handleIllegalState should return 409 Conflict ProblemDetail")
+    void givenIllegalStateException_handleIllegalState_shouldReturn409ProblemDetail() {
+        IllegalStateException ex = new IllegalStateException("AI screening is unavailable");
+
+        ProblemDetail problem = handler.handleIllegalState(ex);
+
+        assertThat(problem.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
+        assertThat(problem.getTitle()).isEqualTo("Operation State Error");
+        assertThat(problem.getDetail()).isEqualTo("AI screening is unavailable");
+        assertThat(problem.getType()).isEqualTo(URI.create("https://candidai.ukma.edu.ua/errors/conflict"));
+    }
+
+    @Test
     @DisplayName("handleDataIntegrityViolation should return 409 Conflict ProblemDetail")
     void givenDataIntegrityViolation_handleDataIntegrityViolation_shouldReturn409ProblemDetail() {
         DataIntegrityViolationException ex = new DataIntegrityViolationException("unique_email_violation");
@@ -174,7 +202,7 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("handleUnexpected should return 500 ProblemDetail for generic exceptions")
     void givenGenericException_handleUnexpected_shouldReturn500ProblemDetail() throws Exception {
-        Exception ex = new IllegalStateException("Unexpected failure");
+        Exception ex = new RuntimeException("Unexpected failure");
 
         ProblemDetail problem = handler.handleUnexpected(ex);
 

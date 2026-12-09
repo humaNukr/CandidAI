@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.assessment.dto.AiAnalysisHistoryItem;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
@@ -105,6 +106,21 @@ public class AssessmentWebController {
                 "AI screening executed for application " + applicationId + " with status " + result.status(),
                 locale
         );
+    }
+
+    // Catch MaxUploadSizeExceededException from oversized multipart requests and flash localized feedback.
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public String handleMaxUploadSize(
+            MaxUploadSizeExceededException ex,
+            RedirectAttributes redirectAttributes,
+            Locale locale) {
+        log.warn("Uploaded document exceeded size limit: {}", ex.getMessage());
+        redirectAttributes.addFlashAttribute(
+                FLASH_ERROR,
+                resolveMessage("assessment.validation.file.size",
+                        new Object[]{}, "File size exceeds 10MB limit", locale)
+        );
+        return REDIRECT_ASSESSMENTS;
     }
 
     // Catch UncheckedIOException from MultipartFile reads and redirect with localized flash error.

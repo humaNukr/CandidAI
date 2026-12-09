@@ -182,10 +182,11 @@
 
 Система надає повнофункціональний серверний веб-інтерфейс на базі **Thymeleaf**, стилізований за допомогою локального **Bootstrap 5.3.3 (WebJar)** та захищений мультиланцюговою архітектурою **Spring Security**:
 
-### 1. Три ланцюги фільтрів безпеки (`SecurityFilterChain`)
-* **`@Order(1)` API Chain (`/api/**`)**: безсесійний захист (JWT Bearer tokens), вимкнений CSRF, повернення машинних помилок у форматі RFC 9457 `ProblemDetail` (401/403).
-* **`@Order(2)` OpenAPI Chain (`/v3/api-docs/**`, `/swagger-ui/**`)**: публічний доступ до специфікації та Swagger UI з релаксованою політикою CSP для роботи скриптів документації.
-* **`@Order(3)` Web Chain (браузерні маршрути)**: сесійна автентифікація (`formLogin` на `/login`), активний CSRF-захист, logout виключно через POST з CSRF, строгий CSP (`script-src 'self'`), сесійний контроль (`sessionFixation().migrateSession()`, `maximumSessions(1)`).
+### 1. Чотири ланцюги фільтрів безпеки (`SecurityFilterChain`)
+* **`@Order(1)` Actuator Chain (`/actuator/**`)**: публічний доступ до `/actuator/health/**` та `/actuator/info`, інші ендпоінти моніторингу вимагають `ROLE_ADMIN`.
+* **`@Order(2)` API Chain (`/api/**`)**: безсесійний захист (JWT Bearer tokens), вимкнений CSRF, повернення машинних помилок у форматі RFC 9457 `ProblemDetail` (401/403).
+* **`@Order(3)` OpenAPI Chain (`/v3/api-docs/**`, `/swagger-ui/**`)**: публічний доступ до специфікації та Swagger UI у dev-профілі з релаксованою політикою CSP (у профілі `prod` Swagger UI вимкнено).
+* **`@Order(4)` Web Chain (браузерні маршрути)**: сесійна автентифікація (`formLogin` на `/login`), активний CSRF-захист, logout виключно через POST з CSRF, строгий CSP (`script-src 'self'`), сесійний контроль (`sessionFixation().migrateSession()`, `maximumSessions(1)`).
 
 ### 2. Ключові веб-сторінки та сценарії
 * `/vacancies` - публічний реєстр активних вакансій із фільтрацією за статусом/категорією, перемиканням представлення (`TABLE` або `CARDS`) та локалізацією (`UA` / `EN`).
@@ -195,8 +196,8 @@
 * `/login` - власна сторінка входу з обробкою невірних облікових даних.
 * `/error/403.html`, `/error/404.html`, `/error/4xx.html`, `/error/5xx.html` - стилізовані сторінки помилок у загальному layout.
 
-### 3. Тестові облікові записи (Argon2id)
-Демо-акаунти створює `SecurityDataInitializer` з конфігурації `candidai.security.seed-data.accounts`. Паролі нижче — дефолти для локального запуску; у профілі `prod` вони беруться лише зі змінних `SEED_ADMIN_PASSWORD`, `SEED_RECRUITER_PASSWORD`, `SEED_TECH_LEAD_PASSWORD`, `SEED_CANDIDATE_PASSWORD` (акаунт без пароля не створюється).
+### 3. Тестові облікові записи та прод-бутстрап (Argon2id)
+Демо-акаунти створює `SecurityDataInitializer` з конфігурації `candidai.security.seed-data.accounts` (у профілі `prod` вимкнено за замовчуванням: `SEED_DATA_ENABLED=false`). Для первинного прод-адміністратора використовується `AdminBootstrapInitializer` зі змінними `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` та `BOOTSTRAP_ADMIN_NAME`.
 
 * **Рекрутер**: `recruiter@candidai.com` / `RecruiterPass123!` (`ROLE_RECRUITER`)
 * **Кандидат**: `candidate@candidai.com` / `CandidatePass123!` (`ROLE_CANDIDATE`)
@@ -209,7 +210,7 @@
 
 ## Spring Batch, Spring Cache та Web UI (`CA-0012`)
 
-* **Spring Batch (`recruitment.batch`)**: `applicationExportJob` експортує заявки в CSV з маскуванням email (`Tasklet`-підготовка директорії + chunk-обробка з `skip`/`retry`). Запуск через `POST /api/v1/batch/jobs/application-export` або адмін-сторінку `/admin/batch`. CSV пишуться в `BATCH_EXPORT_DIR` (у Docker-образі — `/app/exports`, змонтований як volume `candidai-exports`).
+* **Spring Batch (`recruitment.batch`)**: `applicationExportJob` експортує заявки в CSV з маскуванням email (`Tasklet`-підготовка директорії + chunk-обробка з `skip`/`retry`). Запуск через `POST /api/v1/batch/jobs/application-export` або адмін-сторінку `/admin/batch`. CSV пишуться в `BATCH_EXPORT_DIR` (у Docker-образі — `/app/batch-exports`, змонтований як volume `candidai-exports`).
 * **Spring Cache (`CacheConfig`)**: кешування `vacanciesById`, `companiesById` та `companiesList` через `@Cacheable` / `@CacheEvict` з автоматичною інвалідацією при мутаціях.
 * **Web UI (Thymeleaf)**:
   * `/vacancies` — перегляд і створення вакансій

@@ -42,8 +42,9 @@ public class AdminBootstrapInitializer implements ApplicationRunner {
         }
 
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-        // Provision only once so deleting or rotating admins later never recreates a static admin account
-        if (userRepository.existsByRole(UserRole.ADMIN) || userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+        // Ignore passwordless SQL seed placeholders so bootstrap still provisions a login-capable admin
+        if (userRepository.existsByRoleAndPasswordHashIsNotNull(UserRole.ADMIN)
+                || userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             return;
         }
 

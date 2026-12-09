@@ -16,7 +16,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmailIgnoreCase(String email);
 
-    boolean existsByRole(UserRole role);
+    // Ignore passwordless seed placeholders when checking whether a login-capable user exists for a role
+    boolean existsByRoleAndPasswordHashIsNotNull(UserRole role);
 
     List<User> findByRole(UserRole role);
 }
