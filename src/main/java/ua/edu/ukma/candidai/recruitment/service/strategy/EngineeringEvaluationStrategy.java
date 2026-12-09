@@ -7,6 +7,10 @@ import ua.edu.ukma.candidai.vacancy.model.JobCategory;
 
 import java.util.List;
 
+/**
+ * Hiring bar for {@link JobCategory#ENGINEERING}: HIRE only when the average technical score is at least 4.0
+ * and no interviewer voted REJECT (single-vote veto). No feedback means REJECT.
+ */
 @Component
 public class EngineeringEvaluationStrategy implements CandidateEvaluationStrategy {
 

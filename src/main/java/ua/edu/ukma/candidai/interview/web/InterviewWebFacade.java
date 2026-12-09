@@ -77,6 +77,7 @@ public class InterviewWebFacade {
     }
 
     public InterviewResponse schedule(ScheduleInterviewForm form, String currentUserEmail) {
+        // The logged-in staff member becomes the interviewer (receives the notifications); the name is free text.
         UUID interviewerId = resolveUserProfile(currentUserEmail)
                 .map(UserNotificationProfile::userId)
                 .orElse(null);

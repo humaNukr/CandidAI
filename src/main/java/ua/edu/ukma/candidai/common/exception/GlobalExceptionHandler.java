@@ -37,6 +37,13 @@ import java.util.Objects;
 
 /**
  * Translates exceptions thrown by REST controllers into RFC 9457 {@link ProblemDetail} responses.
+ *
+ * <p>Two advices split the error handling: API clients (JSON) need a machine-readable body, while browser
+ * pages need an HTML error view ({@link WebExceptionAdvice}). This one is limited to {@code @RestController}
+ * beans via {@code annotations = RestController.class} and ordered first; within an advice Spring picks the
+ * handler with the closest matching exception type, so {@code Exception.class} is only the last resort.
+ * Errors raised in the security filter chain (401/403) never reach here; they are rendered by
+ * ProblemDetailAuthenticationEntryPoint / ProblemDetailAccessDeniedHandler.
  */
 @Slf4j
 // Higher precedence than WebExceptionAdvice so @RestController errors return RFC 9457 ProblemDetail.
@@ -89,6 +96,8 @@ public class GlobalExceptionHandler {
         return buildValidationProblemDetail(errors);
     }
 
+    // The message names the 10 MB business limit (enforced by @ValidResumeFile / @ValidImageFile), although
+    // this exception itself is thrown by the container only above spring.servlet.multipart.max-file-size (12 MB).
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ProblemDetail handleMaxUploadSize() {
         return buildValidationProblemDetail(Map.of("file", "Розмір файлу перевищує ліміт у 10 МБ"));
@@ -129,12 +138,15 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Resource Conflict", TYPE_CONFLICT, ex.getMessage());
     }
 
+    // Defensive only: no entity currently has a @Version field, so JPA optimistic locking never fires today;
+    // the handler keeps the 409 contract ready if versioning is added later.
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ProblemDetail handleOptimisticLock() {
         return problem(HttpStatus.CONFLICT, "Resource Conflict", TYPE_CONFLICT,
                 "Resource was modified concurrently, please retry");
     }
 
+    // 422: the request is well-formed but violates a business state rule (e.g. APPLIED -> OFFER).
     @ExceptionHandler(InvalidStateTransitionException.class)
     public ProblemDetail handleInvalidTransition(InvalidStateTransitionException ex) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Invalid State Transition", "invalid-state-transition",

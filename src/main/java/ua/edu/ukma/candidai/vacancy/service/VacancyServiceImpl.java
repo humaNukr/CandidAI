@@ -46,6 +46,8 @@ class VacancyServiceImpl implements VacancyService {
     @Override
     @Transactional
     // Evict the owning company cache because its activeVacanciesCount may increase.
+    // Edge case: when companyId is omitted, Vacancy.create assigns DEFAULT_COMPANY_ID, but the condition below
+    // skips eviction, so a cached companiesById entry for the default company can show a stale count.
     @CacheEvict(
             value = CacheConfig.COMPANIES_BY_ID_CACHE,
             key = "#request.companyId()",
@@ -78,7 +80,9 @@ class VacancyServiceImpl implements VacancyService {
     }
 
     @Override
-    // Cache individual vacancy lookups; evicted on status change or soft delete.
+    // Cache individual vacancy lookups (key = vacancy UUID, value = VacancyResponse DTO, not the entity, so no
+    // lazy-loading issues). Evicted on status change or soft delete here, and wholesale on company deletion.
+    // Missing vacancies throw, and exceptions are never cached, so 404s are not cached either.
     @Cacheable(value = CacheConfig.VACANCIES_BY_ID_CACHE, key = "#id")
     public VacancyResponse getVacancyById(UUID id) {
         Vacancy vacancy = findActiveVacancyOrThrow(id);
@@ -87,7 +91,8 @@ class VacancyServiceImpl implements VacancyService {
 
     @Override
     @Transactional
-    // Evict all company cache entries because Vacancy lacks a company-scoped count update here.
+    // Evict the vacancy entry and all company entries: the cache key would need vacancy.companyId, which is not
+    // a method parameter, so allEntries=true is the simple safe choice (companies' activeVacanciesCount changes).
     @Caching(evict = {
             @CacheEvict(value = CacheConfig.VACANCIES_BY_ID_CACHE, key = "#id"),
             @CacheEvict(value = CacheConfig.COMPANIES_BY_ID_CACHE, allEntries = true)

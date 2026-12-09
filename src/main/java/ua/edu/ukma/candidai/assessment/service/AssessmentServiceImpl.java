@@ -41,6 +41,9 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final VacancyApi vacancyApi;
     private final CommonGenerator commonGenerator;
 
+    // One transaction covers the record insert and the status change, so both commit or roll back together.
+    // Trade-off: the DB transaction (and its pooled connection) stays open during the slow Gemini HTTP call.
+    // Called from AssessmentEventListener (async, after apply commits) and manually from REST/web controllers.
     @Override
     @Transactional
     public AiScreeningResult executeScreening(UUID applicationId) {
@@ -101,7 +104,10 @@ public class AssessmentServiceImpl implements AssessmentService {
         } else {
             log.info("Application {} rejected by AI screening with score {}.",
                     applicationId, result.matchingScore());
-            // Guard against redundant REJECTED transitions if screening is re-run.
+            // Guard against redundant REJECTED transitions if screening is re-run. Any other state is rejected,
+            // including SCREENING/INTERVIEW/OFFER on a manual re-run. HIRED cannot transition to REJECTED, so
+            // there updateStatus throws InvalidStateTransitionException and the whole transaction (including
+            // the AiAnalysisRecord saved above) rolls back.
             if (application.status() != ApplicationStatus.REJECTED) {
                 recruitmentApi.updateStatus(
                         applicationId,

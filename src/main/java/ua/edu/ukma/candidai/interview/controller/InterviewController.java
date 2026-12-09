@@ -32,6 +32,11 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * REST API for interviews (JWT chain). All endpoints are staff-only via method security (@PreAuthorize);
+ * there is no per-interview ownership check. Business errors are mapped by GlobalExceptionHandler:
+ * invalid state (e.g. completing a cancelled interview) -> 422, time in the past -> 400, unknown id -> 404.
+ */
 @Tag(name = "Interviews", description = "Interview scheduling and candidate feedback coordination")
 @RestController
 @RequestMapping("/api/v1/interviews")
@@ -54,6 +59,7 @@ public class InterviewController {
             @RequestBody @Valid ScheduleInterviewRequest request
     ) {
         InterviewResponse response = interviewService.scheduleInterview(request);
+        // 201 Created with a Location header pointing at the new resource (/api/v1/interviews/{id}).
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(response.id())

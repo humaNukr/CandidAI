@@ -6,6 +6,15 @@ import org.springframework.stereotype.Component;
 import ua.edu.ukma.candidai.recruitment.ApplicationStatusChangedEvent;
 import ua.edu.ukma.candidai.recruitment.ApplicationSubmittedEvent;
 
+/**
+ * Logging-only listener for the recruitment module's own events (useful to trace the async event flow).
+ *
+ * <p>{@code @ApplicationModuleListener} = {@code @Async} + {@code @TransactionalEventListener(AFTER_COMMIT)}
+ * + {@code @Transactional(REQUIRES_NEW)}: the handler runs on another thread, only if the publishing
+ * transaction committed, in its own new transaction. No Spring Modulith event publication registry
+ * (spring-modulith-events-jpa) is configured, so events live only in memory: a crash or shutdown between
+ * commit and handling loses them, and failed handlers are not retried.
+ */
 @Slf4j
 @Component
 public class ApplicationEventListener {

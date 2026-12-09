@@ -6,6 +6,18 @@ import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Spring Cache abstraction backed by {@link ConcurrentMapCacheManager}: plain in-heap ConcurrentHashMaps.
+ *
+ * <ul>
+ *   <li>{@value #VACANCIES_BY_ID_CACHE}: vacancy UUID -> VacancyResponse (VacancyServiceImpl).</li>
+ *   <li>{@value #COMPANIES_BY_ID_CACHE}: company UUID -> CompanyResponse incl. activeVacanciesCount.</li>
+ *   <li>{@value #COMPANIES_LIST_CACHE}: normalized name filter (or 'ALL') -> company summaries.</li>
+ * </ul>
+ * Limitations: no TTL and no size limit (entries live until evicted or restart), and the cache is local to
+ * each JVM, so with several instances an eviction on one node does not reach the others. Production-grade
+ * alternatives would be Caffeine (TTL/size) or Redis (shared).
+ */
 @Configuration
 @EnableCaching
 public class CacheConfig {
