@@ -2,6 +2,7 @@ package ua.edu.ukma.candidai.recruitment.web;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import ua.edu.ukma.candidai.common.storage.FileStorageService;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.request.ApplyForVacancyRequest;
 import ua.edu.ukma.candidai.recruitment.dto.response.ApplicationResponse;
@@ -25,6 +26,7 @@ import java.util.UUID;
 public class ApplyWebFacade {
 
     private final ApplicationService applicationService;
+    private final FileStorageService fileStorageService;
     private final UserApi userApi;
     private final VacancyApi vacancyApi;
 
@@ -77,7 +79,7 @@ public class ApplyWebFacade {
             return new ApplySubmission(ApplySubmission.Outcome.CANDIDATE_NOT_FOUND, null);
         }
 
-        ApplyForVacancyRequest request = toRequest(vacancyId, candidateId.get(), form);
+        ApplyForVacancyRequest request = toRequest(vacancyId, candidateId.get(), form, resolveResumeUrl(form));
         Optional<ApplicationResponse> existing = applicationService.findCandidateApplication(
                 vacancyId, candidateId.get()
         );
@@ -104,7 +106,16 @@ public class ApplyWebFacade {
         return userApi.getUserNotificationProfileByEmail(email);
     }
 
-    private static ApplyForVacancyRequest toRequest(UUID vacancyId, UUID candidateId, ApplyForm form) {
+    private String resolveResumeUrl(ApplyForm form) {
+        if (form.resumeFile() != null && !form.resumeFile().isEmpty()) {
+            String storedFileName = fileStorageService.storeFile(form.resumeFile());
+            return "/api/v1/resumes/download/" + storedFileName;
+        }
+        return form.resumeUrl();
+    }
+
+    private static ApplyForVacancyRequest toRequest(
+            UUID vacancyId, UUID candidateId, ApplyForm form, String resumeUrl) {
         String phone = form.phone() != null && !form.phone().isBlank() ? form.phone() : null;
         return new ApplyForVacancyRequest(
                 vacancyId,
@@ -112,7 +123,7 @@ public class ApplyWebFacade {
                 form.candidateName(),
                 form.email(),
                 phone,
-                form.resumeUrl()
+                resumeUrl
         );
     }
 

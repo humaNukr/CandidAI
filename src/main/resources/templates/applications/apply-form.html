@@ -43,6 +43,7 @@
                     <form th:action="@{/vacancies/{id}/apply(id=${vacancyId})}"
                           th:object="${form}"
                           method="post"
+                          enctype="multipart/form-data"
                           novalidate>
 
                         <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger mb-3" role="alert">
@@ -104,9 +105,23 @@
                         </div>
 
                         <div class="mb-3">
+                            <label for="resumeFile" class="form-label fw-semibold">
+                                <span>Файл резюме (PDF/DOCX)</span>
+                            </label>
+                            <input type="file"
+                                   id="resumeFile"
+                                   name="resumeFile"
+                                   accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                   class="form-control"
+                                   th:disabled="${!canEdit}">
+                            <div class="form-text text-muted">
+                                Завантажте PDF або DOCX, або вкажіть пряме посилання нижче.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
                             <label for="resumeUrl" class="form-label fw-semibold">
                                 <span th:text="#{application.resumeUrl.label}">Посилання на резюме (PDF/DOCX)</span>
-                                <span class="text-danger">*</span>
                             </label>
                             <input type="url"
                                    id="resumeUrl"
@@ -114,8 +129,7 @@
                                    class="form-control"
                                    th:errorclass="is-invalid"
                                    th:placeholder="#{application.resumeUrl.placeholder}"
-                                   th:disabled="${!canEdit}"
-                                   required>
+                                   th:disabled="${!canEdit}">
                             <div class="invalid-feedback"
                                  th:if="${#fields.hasErrors('resumeUrl')}"
                                  th:errors="*{resumeUrl}">
