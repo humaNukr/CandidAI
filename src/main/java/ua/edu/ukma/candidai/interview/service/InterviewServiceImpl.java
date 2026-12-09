@@ -27,6 +27,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Interview use cases. State rules live in the {@link Interview} entity; this service adds cross-module rules
+ * (application status checks via {@link RecruitmentApi}, never the recruitment repositories directly) and
+ * publishes domain events. Only InterviewScheduledEvent (and the scheduler's InterviewReminderEvent) has a
+ * listener; Rescheduled/Cancelled/Completed events are published for extensibility but nobody consumes them.
+ * Cancelling or completing an interview does not change the application status.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -58,6 +65,7 @@ public class InterviewServiceImpl implements InterviewService {
                     "Cannot schedule interview for application in APPLIED status. Application must pass screening first"
             );
         }
+        // After the checks above only OFFER can reach this guard: no new rounds once an offer has been made.
         if (application.status() != ApplicationStatus.SCREENING
                 && application.status() != ApplicationStatus.INTERVIEW) {
             throw new InvalidStateTransitionException(
@@ -66,6 +74,7 @@ public class InterviewServiceImpl implements InterviewService {
         }
 
         Instant now = commonGenerator.now();
+        // durationMinutes is optional in the request; default to a one-hour slot.
         int duration = request.durationMinutes() != null ? request.durationMinutes() : DEFAULT_DURATION_MINUTES;
 
         Interview interview = Interview.create(
@@ -83,7 +92,9 @@ public class InterviewServiceImpl implements InterviewService {
 
         Interview saved = interviewRepository.save(interview);
 
-        // Auto-advance from SCREENING on first round; keep INTERVIEW for follow-up rounds
+        // Auto-advance from SCREENING on first round; keep INTERVIEW for follow-up rounds.
+        // Goes through RecruitmentApi -> ApplicationService.updateStatus, joining this transaction, so the
+        // interview insert and the status change commit together and an ApplicationStatusChangedEvent is sent.
         if (application.status() == ApplicationStatus.SCREENING) {
             recruitmentApi.updateStatus(
                     request.applicationId(),

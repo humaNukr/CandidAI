@@ -7,6 +7,10 @@ import ua.edu.ukma.candidai.vacancy.model.JobCategory;
 
 import java.util.List;
 
+/**
+ * Fallback hiring bar for every category except ENGINEERING and MANAGEMENT: HIRE when the average
+ * technical score is at least 3.0; individual HIRE/REJECT votes are ignored. No feedback means REJECT.
+ */
 @Component
 public class DefaultEvaluationStrategy implements CandidateEvaluationStrategy {
 

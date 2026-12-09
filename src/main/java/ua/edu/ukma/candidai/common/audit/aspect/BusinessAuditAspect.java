@@ -33,9 +33,25 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * AOP around-advice for methods annotated with {@link AuditAction}: records who did what, with which
+ * (masked) parameters, how long it took and whether it failed, into the audit_log table.
+ *
+ * <ul>
+ *   <li>The record is saved via AuditLogPersistenceService in a REQUIRES_NEW transaction, independent of the
+ *   business one: failed operations are audited even though their own transaction rolls back. The flip side:
+ *   when an audited method runs inside a caller's transaction (e.g. updateStatus called from AI screening),
+ *   its audit row is committed immediately as success and stays even if the caller later rolls back.</li>
+ *   <li>The actor comes from SecurityContextHolder, which is not propagated to async threads (MdcTaskDecorator
+ *   copies only the MDC). Actions triggered by event listeners (e.g. AI screening changing a status) or
+ *   schedulers are therefore logged as ANONYMOUS.</li>
+ *   <li>Self-invocation inside one bean bypasses the Spring proxy, so such calls are not audited.</li>
+ * </ul>
+ */
 @Aspect
 @Component
-// Run outside @Transactional (LOWEST_PRECEDENCE) so audit persistence executes even on rollback.
+// Order 20 is a higher precedence than the transaction advisor (LOWEST_PRECEDENCE by default), so this aspect
+// wraps the transactional proxy: its finally block runs after the method's own transaction has finished.
 @Order(20)
 public class BusinessAuditAspect {
 

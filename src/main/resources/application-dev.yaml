@@ -8,6 +8,7 @@ candidai:
       include-environment: true
   security:
     jwt:
+      # Hard-coded dev-only secret (never use outside local development); longer token lifetime for convenience.
       secret: candidai-super-secret-jwt-key-for-dev-environment-at-least-256-bits-long-hmac-sha!
       expiration-minutes: 120
 
@@ -16,6 +17,7 @@ logging:
     root: info
     ua.edu.ukma.candidai: DEBUG
 
+# Hot reload while developing: templates and message bundles are re-read on every request.
 spring:
   thymeleaf:
     cache: false

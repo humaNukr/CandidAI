@@ -16,6 +16,7 @@ import ua.edu.ukma.candidai.recruitment.ApplicationDetails;
 import java.time.Instant;
 import java.util.UUID;
 
+// MapStruct generates the implementation at compile time; "expression" mappings call the default methods below.
 @Mapper(config = GlobalMapperConfig.class)
 interface InterviewWebMapper {
 
@@ -48,6 +49,7 @@ interface InterviewWebMapper {
     @Mapping(target = "reason", expression = "java(trim(form.reason()))")
     CancelInterviewRequest toCancelRequest(CancelInterviewForm form);
 
+    // Falls back to the application id when the application could not be loaded (details == null).
     default String resolveCandidateName(InterviewResponse interview, ApplicationDetails details) {
         if (details != null) {
             return details.candidateName();
@@ -59,6 +61,7 @@ interface InterviewWebMapper {
         return details != null && details.email() != null ? details.email() : "";
     }
 
+    // UI-only hint that hides action buttons for COMPLETED/CANCELLED; the entity still enforces the rule.
     default boolean isModifiable(InterviewResponse interview) {
         return interview != null && interview.status() != null && !interview.status().isTerminal();
     }

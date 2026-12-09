@@ -20,6 +20,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/**
+ * Bearer-token authentication for the stateless {@code /api/**} chain (created in SecurityConfiguration,
+ * not a @Component, so it does not run on the Thymeleaf session chain).
+ *
+ * <p>No header: request continues anonymously and authorization rules decide. Header present but invalid,
+ * expired, or for an unknown user: the filter answers 401 itself through the ProblemDetail entry point and
+ * stops the chain. Valid: the user is loaded from the DB ({@link UserDetailsService}) on every request, so
+ * authorities come from the current DB role, not from the token's "roles" claim (role changes apply at once).
+ */
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -97,6 +106,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     request, response, new BadCredentialsException("Недійсний підпис або структура JWT токена", ex)
             );
             return;
+        // Catch-all: notably UsernameNotFoundException when the token belongs to a user deleted after login,
+        // so a still-signed token of a deleted account yields 401 instead of a 500.
         } catch (Exception ex) {
             SecurityContextHolder.clearContext();
             authenticationEntryPoint.commence(

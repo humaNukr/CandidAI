@@ -35,6 +35,7 @@ public class DefaultResumeContentExtractor implements ResumeContentExtractor {
             return parsedText;
         }
 
+        // Storage lookup uses only the last path segment of the URL, i.e. the stored file name.
         // Provide baseline profile text so AI screening still works when storage lacks the file.
         return generateFallbackSummary(candidateName, resumeUrl);
     }
@@ -74,6 +75,9 @@ public class DefaultResumeContentExtractor implements ResumeContentExtractor {
     /**
      * Used when the resume file cannot be read. It deliberately contains no invented experience or skills,
      * so the AI screening scores the candidate on the absence of data instead of fabricated content.
+     * Business consequence: with no skills to match, the model will almost certainly return a low score and
+     * passed=false, so AssessmentServiceImpl auto-REJECTS the application. REJECTED is terminal, so a missing
+     * or unreadable file effectively ends the application; re-running screening cannot revive it.
      */
     private String generateFallbackSummary(String candidateName, String resumeUrl) {
         return """

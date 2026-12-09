@@ -28,6 +28,12 @@ import java.security.Principal;
 import java.util.Locale;
 import java.util.UUID;
 
+/**
+ * Thymeleaf UI for interviews (session-based web security chain, CSRF on). Staff roles manage interviews;
+ * authorization is role-based only, so any TECH_LEAD/RECRUITER/ADMIN can change any interview (no ownership
+ * check). Candidates only get the read-only "/my" list of interviews for their own applications.
+ * Uses the Post/Redirect/Get pattern: successful POSTs redirect with a flash message.
+ */
 @Slf4j
 @Controller
 @RequestMapping("/interviews")
@@ -176,7 +182,9 @@ public class InterviewWebController {
         return redirectSuccess(redirectAttributes, "interview.msg.completed", "Interview marked as completed!", locale);
     }
 
-    // Surface business rule violations via flash banner instead of a generic error page
+    // Surface business rule violations via flash banner instead of a generic error page.
+    // A controller-local @ExceptionHandler takes precedence over @ControllerAdvice (WebExceptionAdvice),
+    // so for this controller these two exceptions never reach the shared 4xx error view.
     @ExceptionHandler({InvalidStateTransitionException.class, IllegalArgumentException.class})
     public String handleInterviewActionError(
             RuntimeException ex,

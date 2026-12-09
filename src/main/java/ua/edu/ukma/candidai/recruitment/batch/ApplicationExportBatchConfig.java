@@ -81,7 +81,10 @@ public class ApplicationExportBatchConfig {
             RepositoryItemReader<Application> applicationExportReader,
             ItemProcessor<Application, ApplicationExportRow> applicationExportProcessor,
             FlatFileItemWriter<ApplicationExportRow> applicationExportWriter) {
-        // Process in small chunks; skip malformed rows (blank names) and retry transient DB glitches
+        // Chunk-oriented step: read/process CHUNK_SIZE items, write them, commit one transaction per chunk (and
+        // persist the reader position in the job repository, so a failed run can restart from the last chunk).
+        // Fault tolerance: up to SKIP_LIMIT IllegalArgumentException rows (blank names) are skipped, one more fails
+        // the step; TransientDataAccessException (brief DB glitch) is retried (limit RETRY_LIMIT) before failing.
         return new StepBuilder("exportApplicationsStep", jobRepository)
                 .<Application, ApplicationExportRow>chunk(CHUNK_SIZE)
                 .transactionManager(transactionManager)
@@ -96,6 +99,7 @@ public class ApplicationExportBatchConfig {
                 .build();
     }
 
+    // @StepScope: a new bean is created for each step execution, which allows late binding of jobParameters.
     @Bean
     @StepScope
     public RepositoryItemReader<Application> applicationExportReader(

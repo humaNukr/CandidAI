@@ -100,6 +100,8 @@ public class ApplicationController {
     public ResponseEntity<ApplicationResponse> applyForVacancy(
             @RequestBody @Valid ApplyForVacancyRequest request
     ) {
+        // Note: candidateId comes from the request body and is not compared with the authenticated user,
+        // so the REST endpoint trusts the client for it (the web form derives it from the session user).
         ApplicationResponse application = applicationService.apply(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")

@@ -8,6 +8,14 @@ import ua.edu.ukma.candidai.interview.event.InterviewReminderEvent;
 import ua.edu.ukma.candidai.interview.event.InterviewScheduledEvent;
 import ua.edu.ukma.candidai.notification.service.NotificationDispatcher;
 
+/**
+ * Notifies the assigned interviewer (not the candidate) about scheduled interviews and upcoming reminders.
+ * InterviewRescheduledEvent, InterviewCancelledEvent and InterviewCompletedEvent are published by
+ * InterviewServiceImpl but currently have no listener anywhere, so those changes trigger no notification.
+ *
+ * <p>{@code @ApplicationModuleListener} is async, after-commit and transactional; with no event publication
+ * registry configured, events are in-memory only and lost if the application stops before they are handled.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor

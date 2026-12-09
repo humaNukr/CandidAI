@@ -18,6 +18,15 @@ import ua.edu.ukma.candidai.interview.model.Interview;
 import ua.edu.ukma.candidai.interview.model.InterviewStatus;
 import ua.edu.ukma.candidai.interview.repository.InterviewRepository;
 
+/**
+ * Every 30 minutes (fixed delay, configurable) sends one reminder per active interview (SCHEDULED or
+ * RESCHEDULED) that starts within the next {@code window-hours} (default 24) and has no reminder yet.
+ *
+ * <p>{@code reminderSentAt} is the "already reminded" flag. Interview.reschedule() resets it to null, so a
+ * rescheduled interview gets a fresh reminder for its new time. The reminder is delivered by
+ * InterviewNotificationListener after this transaction commits; if the transaction rolls back, no event is
+ * delivered and reminderSentAt stays null, so the next run retries.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -39,7 +48,8 @@ public class InterviewReminderScheduler {
             fixedDelayString = "${candidai.scheduler.interview-reminder.fixed-delay-minutes:30}",
             timeUnit = TimeUnit.MINUTES
     )
-    // Distributed lock ensures only one app replica sends reminders per interval
+    // Distributed lock (ShedLock, shedlock table) ensures only one app replica sends reminders per interval;
+    // lockAtLeastFor keeps the lock 30 s so a replica with a slightly skewed timer cannot run the job again at once.
     @SchedulerLock(name = "InterviewReminderJob", lockAtLeastFor = "PT30S", lockAtMostFor = "PT5M")
     @Transactional
     public void sendUpcomingInterviewReminders() {

@@ -1,29 +1,36 @@
+# Production overrides on top of application.yaml.
 server:
+  # Bind to "::" (all IPv4/IPv6 interfaces) unless SERVER_ADDRESS is set.
   address: "${SERVER_ADDRESS:::}"
   servlet:
     session:
       cookie:
+        # Session cookie only over HTTPS in prod.
         secure: ${COOKIE_SECURE:true}
 
 spring:
   main:
     banner-mode: "off"
   datasource:
+    # No default: startup fails fast if DB_PASSWORD is missing.
     password: ${DB_PASSWORD}
   jpa:
     show-sql: false
   task:
+    # Let in-flight async work (e.g. @ApplicationModuleListener handlers) finish on shutdown, up to 30 s.
     execution:
       shutdown:
         await-termination: true
         await-termination-period: 30s
 
+# Do not publish the API description / Swagger UI in production.
 springdoc:
   api-docs:
     enabled: false
   swagger-ui:
     enabled: false
 
+# Smaller attack surface: only health and info are exposed over HTTP (no env/loggers/metrics).
 management:
   endpoints:
     web:
@@ -39,9 +46,11 @@ candidai:
       include-execution-time: false
       include-environment: false
   security:
+    # No demo accounts in prod (an initial admin can be provided via the BOOTSTRAP_ADMIN_* env vars).
     seed-data:
       enabled: false
     jwt:
+      # No default: the app refuses to start without JWT_SECRET, so the public dev secret is never used here.
       secret: ${JWT_SECRET}
       expiration-minutes: 60
 

@@ -22,6 +22,10 @@ import java.util.UUID;
 /**
  * Renders friendly Thymeleaf error pages for browser (non-REST) controllers.
  * REST controllers are handled earlier by {@link GlobalExceptionHandler}.
+ * This advice has no selector, so it technically applies to every controller; @Order makes the REST-only
+ * advice win for @RestController beans. Exceptions not listed here (e.g. unexpected RuntimeExceptions) are
+ * left to Spring Boot's /error mechanism, which renders the templates/error pages without exposing details.
+ * Some web controllers catch business exceptions themselves to redirect back with a flash message instead.
  */
 @Slf4j
 // Runs after GlobalExceptionHandler (HIGHEST_PRECEDENCE) so only MVC HTML controllers reach this advice.
@@ -58,6 +62,7 @@ public class WebExceptionAdvice {
         return NOT_FOUND_VIEW;
     }
 
+    // OptimisticLockingFailureException is defensive: no entity declares @Version at the moment.
     @ExceptionHandler({
             DuplicateResourceException.class,
             DataIntegrityViolationException.class,

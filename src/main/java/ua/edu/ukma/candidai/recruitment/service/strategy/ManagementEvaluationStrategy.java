@@ -7,6 +7,10 @@ import ua.edu.ukma.candidai.vacancy.model.JobCategory;
 
 import java.util.List;
 
+/**
+ * Hiring bar for {@link JobCategory#MANAGEMENT}: HIRE only when the average technical score is at least 3.5
+ * and HIRE votes are a strict majority (a tie rejects). No feedback means REJECT.
+ */
 @Component
 public class ManagementEvaluationStrategy implements CandidateEvaluationStrategy {
 

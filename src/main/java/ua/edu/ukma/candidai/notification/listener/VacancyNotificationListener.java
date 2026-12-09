@@ -7,6 +7,11 @@ import org.springframework.stereotype.Component;
 import ua.edu.ukma.candidai.notification.service.NotificationDispatcher;
 import ua.edu.ukma.candidai.vacancy.VacancyStatusChangedEvent;
 
+/**
+ * Notifies the vacancy author when the vacancy status changes. {@code @ApplicationModuleListener} is async,
+ * after-commit and transactional; with no event publication registry configured, events are in-memory only
+ * and lost if the application stops before they are handled.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
