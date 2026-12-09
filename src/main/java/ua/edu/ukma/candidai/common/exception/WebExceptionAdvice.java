@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.UUID;
 
@@ -70,6 +71,12 @@ public class WebExceptionAdvice {
     public String handleInvalidTransition(
             InvalidStateTransitionException ex, Model model, HttpServletResponse response) {
         return clientError(HttpStatus.UNPROCESSABLE_CONTENT, ex, model, response);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public String handleMaxUploadSize(
+            MaxUploadSizeExceededException ex, Model model, HttpServletResponse response) {
+        return clientError(HttpStatus.CONTENT_TOO_LARGE, ex, model, response);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

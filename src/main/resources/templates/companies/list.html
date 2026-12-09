@@ -31,24 +31,31 @@
     <div class="card mb-4" sec:authorize="hasAnyRole('ADMIN', 'RECRUITER')">
         <div class="card-header fw-semibold" th:text="#{company.form.heading}">Створити компанію</div>
         <div class="card-body">
-            <form th:action="@{/companies}" th:object="${companyForm}" method="post" class="row g-3">
+            <form th:action="@{/companies}" th:object="${companyForm}" method="post" class="row g-3" novalidate>
+                <div th:if="${#fields.hasGlobalErrors()}" class="col-12">
+                    <div class="alert alert-danger mb-0" role="alert">
+                        <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Загальна помилка</div>
+                    </div>
+                </div>
                 <div class="col-md-4">
                     <label class="form-label" th:text="#{company.form.name}">Назва</label>
-                    <input type="text" th:field="*{name}" class="form-control" required>
-                    <div class="text-danger small" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+                    <input type="text" th:field="*{name}" class="form-control" th:errorclass="is-invalid" required>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label" th:text="#{company.form.contactEmail}">Контактний email</label>
-                    <input type="email" th:field="*{contactEmail}" class="form-control">
-                    <div class="text-danger small" th:if="${#fields.hasErrors('contactEmail')}" th:errors="*{contactEmail}"></div>
+                    <input type="email" th:field="*{contactEmail}" class="form-control" th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('contactEmail')}" th:errors="*{contactEmail}"></div>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label" th:text="#{company.form.logoUrl}">URL логотипу</label>
-                    <input type="text" th:field="*{logoUrl}" class="form-control">
+                    <input type="text" th:field="*{logoUrl}" class="form-control" th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('logoUrl')}" th:errors="*{logoUrl}"></div>
                 </div>
                 <div class="col-12">
                     <label class="form-label" th:text="#{company.form.description}">Опис</label>
-                    <textarea th:field="*{description}" class="form-control" rows="2"></textarea>
+                    <textarea th:field="*{description}" class="form-control" th:errorclass="is-invalid" rows="2"></textarea>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
                 </div>
                 <div class="col-12">
                     <button type="submit" class="btn btn-primary" th:text="#{company.form.submit}">Створити компанію</button>

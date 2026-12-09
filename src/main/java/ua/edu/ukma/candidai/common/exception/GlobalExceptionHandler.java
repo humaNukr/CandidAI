@@ -28,6 +28,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Instant;
 import java.util.HashMap;
@@ -91,6 +92,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ProblemDetail handleMaxUploadSize() {
         return buildValidationProblemDetail(Map.of("file", "Розмір файлу перевищує ліміт у 10 МБ"));
+    }
+
+    @ExceptionHandler(UncheckedIOException.class)
+    public ProblemDetail handleIoError(UncheckedIOException ex) {
+        return buildBadRequest(ex.getMessage() != null ? ex.getMessage() : "Failed to read request payload");
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ProblemDetail handleIllegalState(IllegalStateException ex) {
+        return problem(HttpStatus.CONFLICT, "Operation State Error", TYPE_CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

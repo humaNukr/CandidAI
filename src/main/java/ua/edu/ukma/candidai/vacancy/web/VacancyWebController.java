@@ -32,6 +32,7 @@ import ua.edu.ukma.candidai.vacancy.model.JobCategory;
 import ua.edu.ukma.candidai.vacancy.model.LocationType;
 import ua.edu.ukma.candidai.vacancy.model.VacancyStatus;
 import ua.edu.ukma.candidai.vacancy.service.VacancyService;
+import ua.edu.ukma.candidai.vacancy.service.VacancyVisibility;
 import ua.edu.ukma.candidai.vacancy.web.dto.CreateVacancyForm;
 import ua.edu.ukma.candidai.vacancy.web.model.VacancyView;
 
@@ -62,7 +63,8 @@ public class VacancyWebController {
             Model model,
             Authentication authentication
     ) {
-        Page<VacancyResponse> vacancies = vacancyService.getAllVacancies(status, category, pageable);
+        VacancyStatus effectiveStatus = VacancyVisibility.effectiveFilterStatus(status, authentication);
+        Page<VacancyResponse> vacancies = vacancyService.getAllVacancies(effectiveStatus, category, pageable);
 
         // Enrich the listing with application statuses for the logged-in user to render Applied badges.
         if (authentication != null && authentication.isAuthenticated()) {
@@ -75,11 +77,12 @@ public class VacancyWebController {
                     });
         }
 
+        boolean staff = VacancyVisibility.canManageVacancies(authentication);
         model.addAttribute("vacancies", vacancies);
-        model.addAttribute("selectedStatus", status);
+        model.addAttribute("selectedStatus", effectiveStatus);
         model.addAttribute("selectedCategory", category);
         model.addAttribute("selectedView", view);
-        model.addAttribute("statuses", VacancyStatus.values());
+        model.addAttribute("statuses", staff ? VacancyStatus.values() : new VacancyStatus[]{VacancyStatus.OPEN});
         model.addAttribute("categories", JobCategory.values());
         model.addAttribute("views", VacancyView.values());
 
@@ -91,9 +94,10 @@ public class VacancyWebController {
     }
 
     @GetMapping("/{id}")
-    public String showVacancy(@PathVariable UUID id) {
-        // Invalid UUID syntax is mapped to 404 by WebExceptionAdvice before entering the controller.
-        vacancyService.getVacancyById(id);
+    public String showVacancy(@PathVariable UUID id, Authentication authentication) {
+        // Invalid UUID syntax is mapped to 404 by WebExceptionAdvice before entering the controller;
+        // missing or non-OPEN vacancies (for non-staff callers) are also hidden behind 404.
+        VacancyVisibility.requireVisibleVacancy(vacancyService.getVacancyById(id), id, authentication);
         return "redirect:/vacancies";
     }
 
