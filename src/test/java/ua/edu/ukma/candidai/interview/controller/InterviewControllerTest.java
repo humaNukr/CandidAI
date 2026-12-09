@@ -7,8 +7,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import ua.edu.ukma.candidai.common.exception.GlobalExceptionHandler;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.interview.dto.CancelInterviewRequest;
@@ -24,11 +26,13 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.*;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -141,35 +145,33 @@ class InterviewControllerTest {
     @Test
     @DisplayName("GET /api/v1/interviews - should return 400 Bad Request when no filter provided")
     void givenNoParams_getInterviews_shouldReturn400BadRequest() throws Exception {
-        when(interviewService.searchInterviews(null, null, null)).thenThrow(new IllegalArgumentException(
-                "At least one filter parameter must be provided: applicationId, interviewerId, or status"
-        ));
-
-        mockMvc.perform(get(BASE_URL))
+        MvcResult result = mockMvc.perform(get(BASE_URL))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.detail").value(
-                        "At least one filter parameter must be provided: applicationId, interviewerId, or status"
-                ));
+                .andReturn();
+
+        ProblemDetail actual = objectMapper.readValue(result.getResponse().getContentAsString(), ProblemDetail.class);
+        assertThat(actual.getStatus()).isEqualTo(400);
+        assertThat(actual.getTitle()).isEqualTo("Validation Error");
+        assertThat(actual.getProperties()).containsKey("errors");
+        verifyNoInteractions(interviewService);
     }
 
     @Test
     @DisplayName("GET /api/v1/interviews - should return 400 Bad Request when multiple filters provided")
     void givenMultipleParams_getInterviews_shouldReturn400BadRequest() throws Exception {
         UUID applicationId = UUID.randomUUID();
-        when(interviewService.searchInterviews(applicationId, null, InterviewStatus.SCHEDULED))
-                .thenThrow(new IllegalArgumentException(
-                        "Only one filter parameter can be specified at a time: applicationId, interviewerId, or status"
-                ));
 
-        mockMvc.perform(get(BASE_URL)
+        MvcResult result = mockMvc.perform(get(BASE_URL)
                         .param("applicationId", applicationId.toString())
                         .param("status", "SCHEDULED"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.detail").value(
-                        "Only one filter parameter can be specified at a time: applicationId, interviewerId, or status"
-                ));
+                .andReturn();
+
+        ProblemDetail actual = objectMapper.readValue(result.getResponse().getContentAsString(), ProblemDetail.class);
+        assertThat(actual.getStatus()).isEqualTo(400);
+        assertThat(actual.getTitle()).isEqualTo("Validation Error");
+        assertThat(actual.getProperties()).containsKey("errors");
+        verifyNoInteractions(interviewService);
     }
 
     @Test

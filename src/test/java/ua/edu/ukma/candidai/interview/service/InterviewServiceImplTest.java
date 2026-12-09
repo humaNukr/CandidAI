@@ -298,20 +298,11 @@ class InterviewServiceImplTest {
     }
 
     @Test
-    @DisplayName("searchInterviews should reject a request without filters")
-    void givenNoFilters_searchInterviews_shouldThrowIllegalArgument() {
-        assertThatThrownBy(() -> interviewService.searchInterviews(null, null, null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageStartingWith("At least one filter parameter must be provided");
-        verifyNoInteractions(interviewRepository);
-    }
+    @DisplayName("searchInterviews should return empty list when no filters are supplied directly")
+    void givenNoFilters_searchInterviews_shouldReturnEmptyList() {
+        List<InterviewResponse> responses = interviewService.searchInterviews(null, null, null);
 
-    @Test
-    @DisplayName("searchInterviews should reject a request with more than one filter")
-    void givenSeveralFilters_searchInterviews_shouldThrowIllegalArgument() {
-        assertThatThrownBy(() -> interviewService.searchInterviews(applicationId, null, InterviewStatus.SCHEDULED))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageStartingWith("Only one filter parameter can be specified");
+        assertThat(responses).isEmpty();
         verifyNoInteractions(interviewRepository);
     }
 

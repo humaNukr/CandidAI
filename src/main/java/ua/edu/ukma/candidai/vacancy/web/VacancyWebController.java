@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.common.candidate.CandidateApplicationLookup;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
-import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.user.UserApi;
 import ua.edu.ukma.candidai.user.UserNotificationProfile;
 import ua.edu.ukma.candidai.vacancy.dto.response.VacancyResponse;
@@ -95,15 +94,10 @@ public class VacancyWebController {
     }
 
     @GetMapping("/{id}")
-    public String showVacancy(@PathVariable String id, Authentication authentication) {
-        // Validate UUID syntax and existence (404 on invalid/missing/hidden) before redirecting to the list.
-        UUID uuid;
-        try {
-            uuid = UUID.fromString(id);
-        } catch (IllegalArgumentException ex) {
-            throw new ResourceNotFoundException("Vacancy not found: " + id);
-        }
-        VacancyVisibility.requireVisibleVacancy(vacancyService.getVacancyById(uuid), uuid, authentication);
+    public String showVacancy(@PathVariable UUID id, Authentication authentication) {
+        // Invalid UUID syntax is mapped to 404 by WebExceptionAdvice before entering the controller;
+        // missing or non-OPEN vacancies (for non-staff callers) are also hidden behind 404.
+        VacancyVisibility.requireVisibleVacancy(vacancyService.getVacancyById(id), id, authentication);
         return "redirect:/vacancies";
     }
 
@@ -129,7 +123,7 @@ public class VacancyWebController {
             Model model
     ) {
         if (bindingResult.hasErrors()) {
-            // Return HTTP 422 on validation errors so HTMX/Thymeleaf renders field errors in place.
+            // Return HTTP 422 on validation errors and re-render the form with Thymeleaf field errors.
             response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
             populateReferenceData(model);
             return CREATE_FORM_VIEW;

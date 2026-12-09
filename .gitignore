@@ -43,3 +43,6 @@ logs/
 
 # Runtime tunnel state
 deploy/tunnel/active-tunnel.url
+
+# Local resume uploads (runtime data)
+uploads/

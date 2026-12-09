@@ -21,7 +21,8 @@ public class AssessmentEventListener {
                 event.applicationId(), event.vacancyId());
         try {
             assessmentService.executeScreening(event.applicationId());
-        // Log and swallow so Modulith does not endlessly retry unrecoverable screening errors.
+        // Log and swallow: screening failures must not propagate to the async executor. No event publication
+        // registry is configured, so the event is not persisted or retried; recruiters can re-run screening manually.
         } catch (Exception ex) {
             log.error("Failed to execute screening for application {}: {}",
                     event.applicationId(), ex.getMessage(), ex);

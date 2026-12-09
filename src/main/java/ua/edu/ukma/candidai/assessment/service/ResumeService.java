@@ -23,7 +23,6 @@ import java.util.Locale;
 public class ResumeService {
 
     public static final String DOWNLOAD_PATH = "/api/v1/resumes/download/";
-    static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
     private static final int PREVIEW_LENGTH = 300;
     private static final MediaType DOCX_MEDIA_TYPE = MediaType.parseMediaType(
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -33,13 +32,7 @@ public class ResumeService {
     private final ResumeParsingService resumeParsingService;
 
     public UploadResumeResponse upload(MultipartFile file) {
-        if (file.isEmpty()) {
-            throw new IllegalArgumentException("Cannot upload empty file");
-        }
-        if (file.getSize() > MAX_FILE_SIZE_BYTES) {
-            throw new IllegalArgumentException("File size exceeds 10MB limit");
-        }
-
+        // Basic presence, size, and MIME validation happens via @ValidResumeFile on ResumeController.
         // Parse before storing to reject corrupted or unsupported PDF/DOCX uploads early.
         String extractedText = parse(file);
         String storedFileName = fileStorageService.storeFile(file);

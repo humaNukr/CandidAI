@@ -206,11 +206,16 @@ public class InterviewWebController {
 
     private String resolveErrorRedirect(HttpServletRequest request) {
         String applicationId = request.getParameter("applicationId");
-        // Preserve selected applicationId when scheduling fails so the user stays on the form
+        // Preserve validated applicationId UUID when scheduling fails so the user stays on the form.
         if (INTERVIEWS_PATH.equals(request.getRequestURI())
                 && applicationId != null
                 && !applicationId.isBlank()) {
-            return REDIRECT_NEW_INTERVIEW + applicationId.trim();
+            try {
+                UUID parsedId = UUID.fromString(applicationId.trim());
+                return REDIRECT_NEW_INTERVIEW + parsedId;
+            } catch (IllegalArgumentException ex) {
+                return REDIRECT_INTERVIEWS;
+            }
         }
         return REDIRECT_INTERVIEWS;
     }

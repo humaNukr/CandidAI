@@ -179,6 +179,28 @@ class GeminiAiScreeningServiceTest {
                 .contains("Preferred Skills: []");
     }
 
+    @Test
+    @DisplayName("screenCandidate - should return FAILED status when AI returns blank/null list element")
+    void givenNullStrengthElement_screenCandidate_shouldReturnFailedStatus() {
+        String payloadJson = """
+                {
+                  "matchingScore": 85,
+                  "passed": true,
+                  "summary": "Good match",
+                  "strengths": ["Java", null],
+                  "weaknesses": [],
+                  "suggestedQuestions": ["Q1"]
+                }
+                """;
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(payloadJson)))));
+
+        AiScreeningResult result = service.screenCandidate(APP_ID, "Java engineer", sampleVacancy());
+
+        assertThat(result.status()).isEqualTo(ScreeningStatus.FAILED);
+        assertThat(result.errorMessage()).contains("AI response failed validation");
+    }
+
     private VacancyDetails sampleVacancy() {
         return new VacancyDetails(
                 VACANCY_ID,

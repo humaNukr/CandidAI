@@ -44,6 +44,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String jwt = authHeader.substring(BEARER_PREFIX.length()).trim();
+        if (jwt.isEmpty()) {
+            SecurityContextHolder.clearContext();
+            authenticationEntryPoint.commence(
+                    request, response, new BadCredentialsException("Недійсний підпис або структура JWT токена")
+            );
+            return;
+        }
         try {
             String username = jwtValidatorService.extractUsername(jwt);
 

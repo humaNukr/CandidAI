@@ -70,10 +70,16 @@ public record CreateVacancyRequest(
 
         @Schema(description = "List of required skills", example = "[\"Java 25\", \"Spring Boot\", \"PostgreSQL\"]")
         @NotEmpty(message = "At least one required skill must be specified")
-        List<@NotBlank String> requiredSkills,
+        List<@NotBlank(message = "Skill name must not be blank") @Size(
+                max = MAX_SKILL_LENGTH,
+                message = "Skill name must not exceed 50 characters"
+        ) String> requiredSkills,
 
         @Schema(description = "List of preferred skills", example = "[\"Docker\", \"Kubernetes\"]")
-        List<String> preferredSkills,
+        List<@NotBlank(message = "Skill name must not be blank") @Size(
+                max = MAX_SKILL_LENGTH,
+                message = "Skill name must not exceed 50 characters"
+        ) String> preferredSkills,
 
         @Schema(description = "Minimum English proficiency", example = "B2")
         @NotNull(message = "Minimum English level is required")
@@ -107,4 +113,6 @@ public record CreateVacancyRequest(
         @Schema(description = "Vacancy expiration timestamp", example = "2026-12-31T23:59:59Z")
         @Future(message = "Expiration date must be in the future")
         Instant expiresAt
-) implements HasSalaryRange {}
+) implements HasSalaryRange {
+    private static final int MAX_SKILL_LENGTH = 50;
+}

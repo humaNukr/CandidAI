@@ -5,11 +5,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 @Schema(description = "Structured result of multimodal AI document/image analysis")
 public record DocumentAnalysisPayload(
         @NotBlank(message = "Document category must not be blank")
+        @Size(max = MAX_CATEGORY_LENGTH, message = "Document category must not exceed 128 characters")
         @Schema(description = "Detected document category", example = "CERTIFICATE")
         String documentCategory,
 
@@ -24,7 +28,7 @@ public record DocumentAnalysisPayload(
         String summary,
 
         @Schema(description = "Key skills, technologies, or credentials extracted from the document")
-        List<String> keySkills,
+        List<@NotBlank(message = "Key skill must not be blank") String> keySkills,
 
         @NotBlank(message = "Recommendation must not be blank")
         @Schema(description = "Recruiter recommendation based on the document", example = "PROCEED_TO_INTERVIEW")
@@ -35,14 +39,15 @@ public record DocumentAnalysisPayload(
 ) {
     private static final int MIN_SCORE = 0;
     private static final int MAX_SCORE = 100;
+    private static final int MAX_CATEGORY_LENGTH = 128;
     private static final String FALLBACK_CATEGORY = "UNKNOWN";
     private static final String FALLBACK_RECOMMENDATION = "MANUAL_REVIEW";
     private static final String FALLBACK_SUMMARY
             = "Automated visual document analysis is temporarily unavailable. Manual review required.";
 
     public DocumentAnalysisPayload {
-        // Defensive defaults ensure missing or null JSON fields from LLMs never cause NPEs.
-        keySkills = keySkills != null ? List.copyOf(keySkills) : List.of();
+        // Copy without List.copyOf so null list items are caught cleanly by Bean Validation.
+        keySkills = keySkills != null ? Collections.unmodifiableList(new ArrayList<>(keySkills)) : List.of();
         fallback = Boolean.TRUE.equals(fallback);
     }
 

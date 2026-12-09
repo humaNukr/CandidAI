@@ -4,6 +4,9 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +25,7 @@ public class GeminiAiScreeningService implements AiScreeningService {
 
     private static final int MIN_SCORE = 0;
     private static final int MAX_SCORE = 100;
+    private static final int MAX_SUMMARY_LENGTH = 4000;
     private static final String USER_PROMPT_TEMPLATE = """
             Evaluate how well the candidate matches the job requirements.
 
@@ -109,11 +113,20 @@ public class GeminiAiScreeningService implements AiScreeningService {
             Boolean passed,
 
             @NotBlank(message = "Summary must not be blank")
+            @Size(max = MAX_SUMMARY_LENGTH, message = "Summary must not exceed 4000 characters")
             String summary,
 
-            List<String> strengths,
-            List<String> weaknesses,
-            List<String> suggestedQuestions
+            List<@NotBlank(message = "Strength item must not be blank") String> strengths,
+            List<@NotBlank(message = "Weakness item must not be blank") String> weaknesses,
+            List<@NotBlank(message = "Suggested question must not be blank") String> suggestedQuestions
     ) {
+        public ScreeningEvaluationPayload {
+            // Copy without rejecting null elements here so Bean Validation flags them cleanly.
+            strengths = strengths != null ? Collections.unmodifiableList(new ArrayList<>(strengths)) : List.of();
+            weaknesses = weaknesses != null ? Collections.unmodifiableList(new ArrayList<>(weaknesses)) : List.of();
+            suggestedQuestions = suggestedQuestions != null
+                    ? Collections.unmodifiableList(new ArrayList<>(suggestedQuestions))
+                    : List.of();
+        }
     }
 }
