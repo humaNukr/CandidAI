@@ -101,6 +101,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ProblemDetail handleIllegalState(IllegalStateException ex) {
+        // Also thrown by infrastructure (file storage, Spring Batch launch), so keep the stack trace in logs
+        // even though the client sees a 409 conflict.
+        log.warn("Illegal state while handling request: {}", ex.getMessage(), ex);
         return problem(HttpStatus.CONFLICT, "Operation State Error", TYPE_CONFLICT, ex.getMessage());
     }
 

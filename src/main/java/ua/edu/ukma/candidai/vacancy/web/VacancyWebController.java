@@ -123,7 +123,7 @@ public class VacancyWebController {
             Model model
     ) {
         if (bindingResult.hasErrors()) {
-            // Return HTTP 422 on validation errors so HTMX/Thymeleaf renders field errors in place.
+            // Return HTTP 422 on validation errors and re-render the form with Thymeleaf field errors.
             response.setStatus(HttpStatus.UNPROCESSABLE_CONTENT.value());
             populateReferenceData(model);
             return CREATE_FORM_VIEW;
