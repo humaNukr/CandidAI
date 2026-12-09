@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -24,6 +25,7 @@ import ua.edu.ukma.candidai.vacancy.dto.request.CreateVacancyRequest;
 import ua.edu.ukma.candidai.vacancy.dto.request.UpdateVacancyStatusRequest;
 import ua.edu.ukma.candidai.vacancy.dto.response.VacancyResponse;
 import ua.edu.ukma.candidai.vacancy.service.VacancyService;
+import ua.edu.ukma.candidai.vacancy.service.VacancyVisibility;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -68,9 +70,11 @@ public class VacancyController {
     public Page<VacancyResponse> getAllVacancies(
             @RequestParam(required = false) VacancyStatus status,
             @RequestParam(required = false) JobCategory category,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            Authentication authentication
     ) {
-        return vacancyService.getAllVacancies(status, category, pageable);
+        VacancyStatus effectiveStatus = VacancyVisibility.effectiveFilterStatus(status, authentication);
+        return vacancyService.getAllVacancies(effectiveStatus, category, pageable);
     }
 
     @Operation(summary = "Get vacancy by ID", description = "Retrieves detailed information about a specific vacancy")
@@ -80,8 +84,9 @@ public class VacancyController {
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @GetMapping("/{id}")
-    public VacancyResponse getVacancyById(@PathVariable UUID id) {
-        return vacancyService.getVacancyById(id);
+    public VacancyResponse getVacancyById(@PathVariable UUID id, Authentication authentication) {
+        VacancyResponse vacancy = vacancyService.getVacancyById(id);
+        return VacancyVisibility.requireVisibleVacancy(vacancy, id, authentication);
     }
 
     @Operation(summary = "Update vacancy status", description = "Transitions vacancy to a new status")

@@ -10,6 +10,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.service.AssessmentService;
 import ua.edu.ukma.candidai.assessment.service.DocumentVisionAnalysisService;
@@ -140,6 +141,21 @@ class AssessmentWebControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(ASSESSMENTS_URL))
                 .andExpect(flash().attributeExists("errorMessage"));
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("POST /assessments/analyze-document - MaxUploadSizeExceededException should flash size error")
+    void givenOversizedMultipart_analyzeDocument_shouldRedirectWithErrorMessage() throws Exception {
+        when(documentVisionAnalysisService.analyzeDocument(any(), isNull(), isNull(), isNull()))
+                .thenThrow(new MaxUploadSizeExceededException(10_485_760L));
+
+        mockMvc.perform(multipart(ANALYZE_DOCUMENT_URL)
+                        .file(aValidPngFile())
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(ASSESSMENTS_URL))
+                .andExpect(flash().attribute("errorMessage", FILE_TOO_LARGE_ERROR));
     }
 
     @Test

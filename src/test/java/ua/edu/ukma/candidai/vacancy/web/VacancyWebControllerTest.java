@@ -21,6 +21,7 @@ import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.exception.WebExceptionAdvice;
 import ua.edu.ukma.candidai.user.UserApi;
 import ua.edu.ukma.candidai.vacancy.dto.request.CreateVacancyRequest;
+import ua.edu.ukma.candidai.vacancy.model.VacancyStatus;
 import ua.edu.ukma.candidai.vacancy.service.VacancyService;
 import ua.edu.ukma.candidai.vacancy.web.dto.CreateVacancyForm;
 
@@ -210,7 +211,7 @@ class VacancyWebControllerTest {
     @DisplayName("listVacancies - should render dynamic IDs on action buttons in table view")
     @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
     void givenCandidateRole_listVacancies_shouldRenderDynamicApplyButtonId() throws Exception {
-        when(vacancyService.getAllVacancies(isNull(), isNull(), any(Pageable.class)))
+        when(vacancyService.getAllVacancies(eq(VacancyStatus.OPEN), isNull(), any(Pageable.class)))
                 .thenReturn(SINGLE_PAGE_VACANCIES);
 
         MvcResult result = mockMvc.perform(get(VACANCIES_URL))
@@ -314,6 +315,17 @@ class VacancyWebControllerTest {
     }
 
     @Test
+    @DisplayName("showVacancy - should return 404 Not Found view when draft vacancy requested by anonymous user")
+    @WithAnonymousUser
+    void givenDraftVacancyAndAnonymousUser_showVacancy_shouldReturn404View() throws Exception {
+        when(vacancyService.getVacancyById(DRAFT_VACANCY_RESPONSE.id())).thenReturn(DRAFT_VACANCY_RESPONSE);
+
+        mockMvc.perform(get(VACANCIES_URL + "/" + DRAFT_VACANCY_RESPONSE.id()))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"));
+    }
+
+    @Test
     @DisplayName("showVacancy - should return 404 Not Found view when id is invalid UUID")
     @WithAnonymousUser
     void givenInvalidUuid_showVacancy_shouldReturn404View() throws Exception {
@@ -376,7 +388,7 @@ class VacancyWebControllerTest {
     @WithMockUser(username = CANDIDATE_EMAIL, roles = "CANDIDATE")
     void givenCandidateWithAppliedVacancies_listVacancies_shouldPopulateAppliedVacanciesAndRenderBadge()
             throws Exception {
-        when(vacancyService.getAllVacancies(isNull(), isNull(), any(Pageable.class)))
+        when(vacancyService.getAllVacancies(eq(VacancyStatus.OPEN), isNull(), any(Pageable.class)))
                 .thenReturn(SINGLE_PAGE_VACANCIES);
         when(userApi.getUserNotificationProfileByEmail(CANDIDATE_EMAIL))
                 .thenReturn(Optional.of(CANDIDATE_PROFILE));
@@ -400,7 +412,7 @@ class VacancyWebControllerTest {
     @DisplayName("listVacancies - should render apply button when candidate has no applied vacancies")
     @WithMockUser(username = CANDIDATE_EMAIL, roles = "CANDIDATE")
     void givenCandidateWithoutAppliedVacancies_listVacancies_shouldRenderApplyButton() throws Exception {
-        when(vacancyService.getAllVacancies(isNull(), isNull(), any(Pageable.class)))
+        when(vacancyService.getAllVacancies(eq(VacancyStatus.OPEN), isNull(), any(Pageable.class)))
                 .thenReturn(SINGLE_PAGE_VACANCIES);
         when(userApi.getUserNotificationProfileByEmail(CANDIDATE_EMAIL))
                 .thenReturn(Optional.of(CANDIDATE_PROFILE));
@@ -424,7 +436,7 @@ class VacancyWebControllerTest {
     @WithMockUser(username = CANDIDATE_EMAIL, roles = "CANDIDATE")
     void givenCandidateWithAppliedVacanciesCardsView_listVacancies_shouldRenderAppliedBadgeInCards()
             throws Exception {
-        when(vacancyService.getAllVacancies(isNull(), isNull(), any(Pageable.class)))
+        when(vacancyService.getAllVacancies(eq(VacancyStatus.OPEN), isNull(), any(Pageable.class)))
                 .thenReturn(SINGLE_PAGE_VACANCIES);
         when(userApi.getUserNotificationProfileByEmail(CANDIDATE_EMAIL))
                 .thenReturn(Optional.of(CANDIDATE_PROFILE));

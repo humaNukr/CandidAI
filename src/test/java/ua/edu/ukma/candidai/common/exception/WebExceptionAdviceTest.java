@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.UUID;
 
@@ -90,6 +91,15 @@ class WebExceptionAdviceTest {
                 .andExpect(model().attribute("status", 400));
     }
 
+    @Test
+    @DisplayName("MaxUploadSizeExceededException should render the 4xx page with 413 status")
+    void givenOversizedUpload_handleMaxUploadSize_shouldRenderContentTooLargePage() throws Exception {
+        mockMvc.perform(get("/test/max-upload-size"))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(view().name("error/4xx"))
+                .andExpect(model().attribute("status", 413));
+    }
+
     @Controller
     static class FailingWebController {
 
@@ -126,6 +136,11 @@ class WebExceptionAdviceTest {
         @GetMapping("/test/illegal")
         String illegal() {
             throw new IllegalArgumentException("Bad filter");
+        }
+
+        @GetMapping("/test/max-upload-size")
+        String maxUploadSize() {
+            throw new MaxUploadSizeExceededException(10_485_760L);
         }
     }
 }

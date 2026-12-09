@@ -4,16 +4,19 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
+import ua.edu.ukma.candidai.common.config.TestSecurityConfiguration;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
 import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
@@ -36,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static ua.edu.ukma.candidai.vacancy.TestResources.*;
 
 @WebMvcTest(VacancyController.class)
+@Import(TestSecurityConfiguration.class)
 @EnableSpringDataWebSupport
 class VacancyControllerTest {
 
@@ -178,6 +182,38 @@ class VacancyControllerTest {
     }
 
     @Test
+    @DisplayName("GET /api/v1/vacancies/{id} - should return 404 when draft vacancy requested by anonymous caller")
+    void givenDraftVacancyAndAnonymousCaller_getVacancyById_shouldReturn404NotFound() throws Exception {
+        VacancyResponse draftResponse = aDraftVacancyResponse();
+        ProblemDetail expected = expectedNotFoundProblemDetail(DEFAULT_ID);
+
+        when(vacancyService.getVacancyById(DEFAULT_ID)).thenReturn(draftResponse);
+
+        MvcResult result = mockMvc.perform(get(BASE_URL + "/" + DEFAULT_ID))
+                .andExpect(status().isNotFound())
+                .andReturn();
+
+        ProblemDetail actual = parseProblemDetail(objectMapper, result);
+        assertThat(actual).usingRecursiveComparison().ignoringFields("properties.timestamp").isEqualTo(expected);
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("GET /api/v1/vacancies/{id} - should return 200 when draft vacancy requested by recruiter")
+    void givenDraftVacancyAndRecruiterCaller_getVacancyById_shouldReturn200Ok() throws Exception {
+        VacancyResponse draftResponse = aDraftVacancyResponse();
+
+        when(vacancyService.getVacancyById(DEFAULT_ID)).thenReturn(draftResponse);
+
+        MvcResult result = mockMvc.perform(get(BASE_URL + "/" + DEFAULT_ID))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        VacancyResponse actual = parseResponse(objectMapper, result, VacancyResponse.class);
+        assertThat(actual).usingRecursiveComparison().isEqualTo(draftResponse);
+    }
+
+    @Test
     @DisplayName("GET /api/v1/vacancies - should return 200 with paged content")
     void givenValidParams_getAllVacancies_shouldReturn200OkWithPagedContent() throws Exception {
         PageRequest pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
@@ -195,6 +231,41 @@ class VacancyControllerTest {
 
         List<VacancyResponse> actual = parsePagedContent(objectMapper, result, VacancyResponse.class);
         assertThat(actual).usingRecursiveComparison().isEqualTo(List.of(expectedResponse));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/vacancies - anonymous DRAFT filter is coerced to OPEN")
+    void givenAnonymousDraftFilter_getAllVacancies_shouldForceOpenStatus() throws Exception {
+        PageRequest pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
+        VacancyResponse expectedResponse = aVacancyResponse();
+        PageImpl<VacancyResponse> expectedPage = new PageImpl<>(List.of(expectedResponse));
+
+        when(vacancyService.getAllVacancies(VacancyStatus.OPEN, null, pageable)).thenReturn(expectedPage);
+
+        MvcResult result = mockMvc.perform(get(BASE_URL).param("status", "DRAFT"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        List<VacancyResponse> actual = parsePagedContent(objectMapper, result, VacancyResponse.class);
+        assertThat(actual).usingRecursiveComparison().isEqualTo(List.of(expectedResponse));
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("GET /api/v1/vacancies - recruiter can query DRAFT vacancies")
+    void givenRecruiterDraftFilter_getAllVacancies_shouldAllowDraftStatus() throws Exception {
+        PageRequest pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
+        VacancyResponse draftResponse = aDraftVacancyResponse();
+        PageImpl<VacancyResponse> expectedPage = new PageImpl<>(List.of(draftResponse));
+
+        when(vacancyService.getAllVacancies(VacancyStatus.DRAFT, null, pageable)).thenReturn(expectedPage);
+
+        MvcResult result = mockMvc.perform(get(BASE_URL).param("status", "DRAFT"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        List<VacancyResponse> actual = parsePagedContent(objectMapper, result, VacancyResponse.class);
+        assertThat(actual).usingRecursiveComparison().isEqualTo(List.of(draftResponse));
     }
 
     @Test
