@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 import ua.edu.ukma.candidai.notification.config.NotificationProperties;
@@ -51,6 +52,11 @@ public class SmtpEmailTransport implements EmailTransport {
                     MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
                     StandardCharsets.UTF_8.name()
             );
+            if (mailSender instanceof JavaMailSenderImpl senderImpl
+                    && senderImpl.getUsername() != null
+                    && !senderImpl.getUsername().isBlank()) {
+                helper.setFrom(senderImpl.getUsername());
+            }
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(htmlContent, true);

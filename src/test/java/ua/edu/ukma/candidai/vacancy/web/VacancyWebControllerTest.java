@@ -527,6 +527,26 @@ class VacancyWebControllerTest {
     }
 
     @Test
+    @DisplayName("listVacancies - should render apply button for anonymous visitors in table and cards views")
+    @WithAnonymousUser
+    void givenAnonymousUser_listVacancies_shouldRenderApplyButton() throws Exception {
+        when(vacancyService.getAllVacancies(eq(VacancyStatus.OPEN), isNull(), any(Pageable.class)))
+                .thenReturn(SINGLE_PAGE_VACANCIES);
+
+        MvcResult tableResult = mockMvc.perform(get(VACANCIES_URL))
+                .andExpect(status().isOk())
+                .andReturn();
+        MvcResult cardsResult = mockMvc.perform(get(VACANCIES_URL).param("view", "CARDS"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertThat(tableResult.getResponse().getContentAsString())
+                .contains("id=\"btn-apply-" + VACANCY_RESPONSE_1.id() + "\"");
+        assertThat(cardsResult.getResponse().getContentAsString())
+                .contains("id=\"btn-apply-" + VACANCY_RESPONSE_1.id() + "\"");
+    }
+
+    @Test
     @DisplayName("showVacancy - should expose the candidate's own application status on the detail page")
     @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
     void givenCandidateWithApplication_showVacancy_shouldExposeAppliedStatus() throws Exception {

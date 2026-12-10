@@ -24,6 +24,19 @@ server:
 spring:
   application:
     name: CandidAI
+  config:
+    import: optional:file:local.env[.properties]
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:true}
   lifecycle:
     # Upper bound for graceful shutdown before remaining requests are cut off.
     timeout-per-shutdown-phase: 30s
@@ -194,6 +207,7 @@ notification:
   telegram:
     enabled: ${TELEGRAM_ENABLED:false}
     bot-token: ${TELEGRAM_BOT_TOKEN:}
+    bot-username: ${TELEGRAM_BOT_USERNAME:candidaibot}
     api-url: ${TELEGRAM_API_URL:https://api.telegram.org}
     polling-interval-ms: 5000
     connect-timeout-ms: 5000
@@ -203,6 +217,10 @@ notification:
 # in ActuatorSecurityConfiguration); application-prod.yaml narrows exposure to health,info.
 # Health probes = /actuator/health/liveness|readiness; details are shown only to authorized ADMIN users.
 management:
+  # Exclude external SMTP reachability from /actuator/health so readiness probes don't return 503 when mail is off or unreachable.
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:

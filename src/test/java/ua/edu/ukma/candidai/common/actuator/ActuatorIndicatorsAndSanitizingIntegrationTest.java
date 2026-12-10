@@ -34,7 +34,9 @@ class ActuatorIndicatorsAndSanitizingIntegrationTest {
         HealthRootPayload payload = parseResponse(result, HealthRootPayload.class);
 
         assertThat(payload.status()).isEqualTo("UP");
-        assertThat(payload.components()).containsKeys("resumeStorage", "db");
+        assertThat(payload.components())
+                .containsKeys("resumeStorage", "db")
+                .doesNotContainKey("mail");
         HealthComponentPayload resumeStorage = payload.components().get("resumeStorage");
         assertThat(resumeStorage.status()).isEqualTo("UP");
         assertThat(resumeStorage.details()).containsEntry("writable", true);

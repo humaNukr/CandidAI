@@ -23,6 +23,7 @@ public final class UserTestResources {
     public static final String DEFAULT_TELEGRAM_CHAT_ID = "123456789";
     public static final String UPDATED_FULL_NAME = "Jane Doe";
     public static final String UPDATED_TELEGRAM_CHAT_ID = "987654321";
+    public static final String CUSTOM_NOTIFICATION_EMAIL = "alerts@example.com";
 
     public static final String JSON_WITH_UNKNOWN_PROPERTY = """
             {

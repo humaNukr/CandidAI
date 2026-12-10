@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.common.actuator;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.boot.actuate.endpoint.SanitizableData;
 import org.springframework.boot.actuate.info.Info;
 import org.springframework.boot.health.contributor.Status;
@@ -117,6 +118,7 @@ public final class ActuatorTestResources {
     ) {
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record EnvPropertyValue(Object value, String origin) {
     }
 

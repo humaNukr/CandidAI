@@ -4,17 +4,24 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import ua.edu.ukma.candidai.notification.config.NotificationProperties;
 
+import java.net.SocketException;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static ua.edu.ukma.candidai.notification.NotificationTestResources.DEFAULT_BOT_TOKEN;
 import static ua.edu.ukma.candidai.notification.NotificationTestResources.DEFAULT_MESSAGE_TEXT;
 import static ua.edu.ukma.candidai.notification.NotificationTestResources.DEFAULT_TELEGRAM_CHAT_ID;
 import static ua.edu.ukma.candidai.notification.NotificationTestResources.DEFAULT_UPDATE_OFFSET;
@@ -116,5 +123,32 @@ class TelegramBotClientTest {
 
         assertThat(result).isNull();
         customServer.verify();
+    }
+
+    @Test
+    @DisplayName("getUpdates should redact bot token when RestClient throws transport exception")
+    void givenTransportFailure_getUpdates_shouldRedactBotTokenFromException() {
+        server.expect(requestTo(expectedTelegramGetUpdatesUrl(DEFAULT_UPDATE_OFFSET)))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withException(new SocketException("Connection reset")));
+
+        assertThatThrownBy(() -> client.getUpdates(DEFAULT_UPDATE_OFFSET))
+                .hasMessageNotContaining(DEFAULT_BOT_TOKEN)
+                .hasMessageContaining("Connection reset")
+                .hasCauseInstanceOf(SocketException.class);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("sendMessage should redact bot token when RestClient throws HTTP error")
+    void givenHttpFailure_sendMessage_shouldRedactBotTokenFromException() {
+        server.expect(requestTo(expectedTelegramSendMessageUrl()))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.CONFLICT));
+
+        assertThatThrownBy(() -> client.sendMessage(DEFAULT_TELEGRAM_CHAT_ID, DEFAULT_MESSAGE_TEXT, PARSE_MODE_HTML))
+                .hasMessageNotContaining(DEFAULT_BOT_TOKEN)
+                .hasMessageContaining("409");
+        server.verify();
     }
 }

@@ -25,6 +25,10 @@
                     <a class="nav-link" th:href="@{/interviews}" th:text="#{nav.interviews}">Співбесіди</a>
                 </li>
                 <li class="nav-item" sec:authorize="hasRole('CANDIDATE')">
+                    <a class="nav-link" th:href="@{/applications/my}" id="nav-my-applications"
+                       th:text="#{nav.myApplications}">Мої заявки</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasRole('CANDIDATE')">
                     <a class="nav-link" th:href="@{/interviews/my}" th:text="#{nav.myInterviews}">Мої співбесіди</a>
                 </li>
                 <li class="nav-item">
@@ -52,14 +56,17 @@
                    th:classappend="${#locale.language == 'en'} ? 'fw-bold text-decoration-underline'">EN</a>
             </span>
             <div sec:authorize="isAuthenticated()" class="d-flex align-items-center gap-3">
-                <span class="text-light">
+                <a th:href="@{/profile}" class="link-light text-decoration-none small" id="nav-profile-link">
                     <span th:text="#{nav.user}">Користувач</span>: <strong sec:authentication="name">user</strong>
-                </span>
+                    <span class="badge bg-secondary ms-1" th:text="#{nav.profile}">Профіль</span>
+                </a>
                 <form th:action="@{/logout}" method="post" class="m-0">
                     <button type="submit" class="btn btn-outline-light btn-sm" th:text="#{nav.logout}">Вийти</button>
                 </form>
             </div>
-            <div sec:authorize="isAnonymous()">
+            <div sec:authorize="isAnonymous()" class="d-flex align-items-center gap-2">
+                <a th:href="@{/register}" class="btn btn-outline-info btn-sm" id="nav-register-link"
+                   th:text="#{nav.register}">Реєстрація</a>
                 <a th:href="@{/login}" class="btn btn-outline-light btn-sm" th:text="#{nav.login}">Увійти</a>
             </div>
         </div>

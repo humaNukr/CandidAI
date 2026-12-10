@@ -14,9 +14,11 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
 import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
+import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.response.ApplicationResponse;
 import ua.edu.ukma.candidai.recruitment.service.ApplicationService;
 import ua.edu.ukma.candidai.recruitment.web.ApplyWebFacade.ApplyPageState;
@@ -111,12 +113,20 @@ public class ApplicationWebController {
     @PreAuthorize("hasAnyRole('TECH_LEAD', 'RECRUITER', 'ADMIN')")
     public String viewApplications(
             @PathVariable UUID vacancyId,
+            @RequestParam(required = false) ApplicationStatus status,
             Model model) {
 
         populateVacancyDetails(vacancyId, model);
         List<ApplicationResponse> applications = applicationService.getApplicationsByVacancy(vacancyId, true);
+        if (status != null) {
+            applications = applications.stream()
+                    .filter(app -> app.status() == status)
+                    .toList();
+        }
         model.addAttribute("applications", applications);
         model.addAttribute("resumeHrefs", applyWebFacade.resolveResumeHrefs(applications));
+        model.addAttribute("statuses", ApplicationStatus.values());
+        model.addAttribute("selectedStatus", status);
         return "applications/list";
     }
 

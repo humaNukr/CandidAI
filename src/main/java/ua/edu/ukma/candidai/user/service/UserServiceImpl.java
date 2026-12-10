@@ -11,11 +11,13 @@ import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.user.UserRole;
 import ua.edu.ukma.candidai.user.dto.request.CreateUserRequest;
 import ua.edu.ukma.candidai.user.dto.request.UpdateUserRequest;
+import ua.edu.ukma.candidai.user.dto.response.UserProfileSnapshot;
 import ua.edu.ukma.candidai.user.dto.response.UserResponse;
 import ua.edu.ukma.candidai.user.model.User;
 import ua.edu.ukma.candidai.user.repository.UserRepository;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -31,23 +33,79 @@ class UserServiceImpl implements UserService {
     @Transactional
     @AuditAction(action = "CREATE_USER", description = "Register or create user")
     public UserResponse createUser(CreateUserRequest request) {
+        return persistUser(
+                request.fullName(),
+                request.email(),
+                request.password(),
+                request.role(),
+                request.telegramChatId()
+        );
+    }
+
+    @Override
+    @Transactional
+    @AuditAction(action = "REGISTER_CANDIDATE", description = "Self-register candidate account")
+    public UserResponse registerCandidate(String fullName, String email, String rawPassword) {
+        // Hardcode CANDIDATE role on self-registration so callers cannot elevate privileges.
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        return persistUser(fullName.trim(), normalizedEmail, rawPassword, UserRole.CANDIDATE, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserProfileSnapshot getProfileByEmail(String loginEmail) {
+        return userMapper.toProfileSnapshot(findUserByEmailOrThrow(loginEmail));
+    }
+
+    @Override
+    @Transactional
+    @AuditAction(action = "UPDATE_NOTIFICATION_EMAIL", description = "Update user notification email")
+    public void updateNotificationEmail(String loginEmail, String notificationEmail) {
+        User user = findUserByEmailOrThrow(loginEmail);
+        String normalized = notificationEmail == null || notificationEmail.isBlank()
+                ? null
+                : notificationEmail.trim();
+        user.setNotificationEmail(normalized);
+        userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    @AuditAction(action = "UNLINK_TELEGRAM", description = "Unlink Telegram chat from user profile")
+    public void unlinkTelegram(String loginEmail) {
+        User user = findUserByEmailOrThrow(loginEmail);
+        user.setTelegramChatId(null);
+        userRepository.save(user);
+    }
+
+    private UserResponse persistUser(
+            String fullName,
+            String email,
+            String rawPassword,
+            UserRole role,
+            String telegramChatId) {
         // Enforce case-insensitive email uniqueness before encoding and persisting.
-        if (userRepository.existsByEmailIgnoreCase(request.email())) {
-            throw new DuplicateResourceException("User with email " + request.email() + " already exists");
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new DuplicateResourceException("User with email " + email + " already exists");
         }
 
         User user = User.builder()
                 .id(commonGenerator.uuid())
-                .fullName(request.fullName())
-                .email(request.email())
-                .passwordHash(passwordEncoder.encode(request.password()))
-                .role(request.role())
-                .telegramChatId(request.telegramChatId())
+                .fullName(fullName)
+                .email(email)
+                .passwordHash(passwordEncoder.encode(rawPassword))
+                .role(role)
+                .telegramChatId(telegramChatId)
                 .createdAt(commonGenerator.now())
                 .build();
 
         User saved = userRepository.save(user);
         return userMapper.toResponse(saved);
+    }
+
+    private User findUserByEmailOrThrow(String loginEmail) {
+        return userRepository.findByEmailIgnoreCase(loginEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + loginEmail));
     }
 
     @Override

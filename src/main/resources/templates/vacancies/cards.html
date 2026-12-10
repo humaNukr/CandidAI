@@ -112,7 +112,7 @@
                                class="btn btn-sm btn-outline-secondary"
                                th:id="'btn-details-' + ${vac.id}"
                                th:text="#{vacancies.btn.details}">Деталі</a>
-                            <th:block sec:authorize="hasRole('CANDIDATE')">
+                            <th:block sec:authorize="isAnonymous() or hasRole('CANDIDATE')">
                                 <a th:if="${appliedVacancies != null and appliedVacancies.containsKey(vac.id)}"
                                    th:href="@{/vacancies/{id}/apply(id=${vac.id})}"
                                    class="btn btn-sm btn-outline-primary"

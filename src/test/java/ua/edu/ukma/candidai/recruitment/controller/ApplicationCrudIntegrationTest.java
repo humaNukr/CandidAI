@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.recruitment.controller;
 
+import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import ua.edu.ukma.candidai.vacancy.dto.request.CreateVacancyRequest;
 import ua.edu.ukma.candidai.vacancy.dto.response.VacancyResponse;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -196,10 +198,12 @@ class ApplicationCrudIntegrationTest {
                 ApplicationResponse.class
         );
 
+        awaitApplicationScreening(created.id());
+
         UpdateApplicationStatusRequest statusRequest = new UpdateApplicationStatusRequest(
-                ApplicationStatus.SCREENING,
-                "Passed automated resume screening",
-                88
+                ApplicationStatus.INTERVIEW,
+                "Scheduled for technical interview",
+                92
         );
 
         mockMvc.perform(patch(APPLICATIONS_URL + "/" + created.id() + "/status")
@@ -217,8 +221,19 @@ class ApplicationCrudIntegrationTest {
                 .query(Integer.class)
                 .single();
 
-        assertThat(statusFromDb).isEqualTo(ApplicationStatus.SCREENING.name());
-        assertThat(scoreFromDb).isEqualTo(88);
+        assertThat(statusFromDb).isEqualTo(ApplicationStatus.INTERVIEW.name());
+        assertThat(scoreFromDb).isEqualTo(92);
+    }
+
+    // Wait for async AI screening listener to finish APPLIED -> SCREENING before patching status.
+    private void awaitApplicationScreening(UUID applicationId) {
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            String status = jdbcClient.sql("SELECT status FROM applications WHERE id = :id")
+                    .param("id", applicationId)
+                    .query(String.class)
+                    .single();
+            assertThat(status).isEqualTo(ApplicationStatus.SCREENING.name());
+        });
     }
 
     private UUID createVacancyAsRecruiter() throws Exception {

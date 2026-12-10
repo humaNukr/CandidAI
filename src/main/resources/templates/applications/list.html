@@ -23,7 +23,36 @@
         <span th:text="${successMessage}">Повідомлення успіху</span>
     </div>
     <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
-        <span th:text="${errorMessage}">Повідомлення помилки</span>
+        <span th:text="${errorMessage}">Помилка</span>
+    </div>
+
+    <div class="card mb-4 border-0 shadow-sm">
+        <div class="card-body">
+            <form th:action="@{/vacancies/{vacancyId}/applications(vacancyId=${vacancyId})}"
+                  method="get"
+                  class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="statusFilter" class="form-label small fw-semibold"
+                           th:text="#{application.filter.status}">Статус</label>
+                    <select id="statusFilter" name="status" class="form-select form-select-sm">
+                        <option value="" th:text="#{application.filter.allStatuses}">Усі статуси</option>
+                        <option th:each="st : ${statuses}"
+                                th:value="${st}"
+                                th:text="${st}"
+                                th:selected="${st == selectedStatus}">SCREENING</option>
+                    </select>
+                </div>
+                <div class="col-md-8 text-md-end">
+                    <div class="d-inline-flex gap-2">
+                        <button type="submit" class="btn btn-outline-primary btn-sm"
+                                th:text="#{application.filter.apply}">Фільтрувати</button>
+                        <a th:href="@{/vacancies/{vacancyId}/applications(vacancyId=${vacancyId})}"
+                           class="btn btn-outline-secondary btn-sm"
+                           th:text="#{application.filter.reset}">Скинути</a>
+                    </div>
+                </div>
+            </form>
+        </div>
     </div>
 
     <div th:if="${#lists.isEmpty(applications)}" class="card shadow-sm border-0 text-center py-5">

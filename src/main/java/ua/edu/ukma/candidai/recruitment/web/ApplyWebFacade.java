@@ -3,6 +3,7 @@ package ua.edu.ukma.candidai.recruitment.web;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.storage.FileStorageService;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.request.ApplyForVacancyRequest;
@@ -14,6 +15,10 @@ import ua.edu.ukma.candidai.user.UserNotificationProfile;
 import ua.edu.ukma.candidai.vacancy.VacancyApi;
 import ua.edu.ukma.candidai.vacancy.VacancyDetails;
 
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -123,6 +128,26 @@ public class ApplyWebFacade {
         return new ApplySubmission(ApplySubmission.Outcome.UPDATED, currentStatus);
     }
 
+    /**
+     * Loads the candidate's applications sorted newest-first with resolved vacancy titles.
+     */
+    public List<CandidateApplicationView> loadMyApplications(String candidateEmail) {
+        Optional<UserNotificationProfile> profile = findProfile(candidateEmail);
+        if (profile.isEmpty()) {
+            return List.of();
+        }
+
+        List<ApplicationResponse> applications = applicationService.getApplicationsByCandidate(profile.get().userId());
+        Map<UUID, VacancySummary> vacancyCache = new HashMap<>();
+        return applications.stream()
+                .sorted(Comparator.comparing(
+                        ApplicationResponse::appliedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .map(app -> toCandidateView(app, resolveVacancySummary(app.vacancyId(), vacancyCache)))
+                .toList();
+    }
+
     public Map<UUID, String> resolveResumeHrefs(java.util.List<ApplicationResponse> applications) {
         return applications.stream()
                 .filter(app -> app.resumeUrl() != null && !app.resumeUrl().isBlank())
@@ -215,6 +240,51 @@ public class ApplyWebFacade {
                 phone,
                 resumeUrl
         );
+    }
+
+    private VacancySummary resolveVacancySummary(UUID vacancyId, Map<UUID, VacancySummary> cache) {
+        return cache.computeIfAbsent(vacancyId, id -> {
+            try {
+                VacancyDetails details = vacancyApi.getVacancyDetails(id);
+                String title = details != null && details.title() != null ? details.title() : "";
+                boolean open = vacancyApi.isVacancyOpen(id);
+                return new VacancySummary(title, open);
+            } catch (ResourceNotFoundException ex) {
+                return new VacancySummary("", false);
+            }
+        });
+    }
+
+    private static CandidateApplicationView toCandidateView(ApplicationResponse app, VacancySummary vacancy) {
+        return new CandidateApplicationView(
+                app.id(),
+                app.vacancyId(),
+                vacancy.title(),
+                vacancy.open(),
+                app.status(),
+                app.status() != null && app.status().isCandidateEditable(),
+                app.matchingScore(),
+                app.comment(),
+                extractDisplayFileName(app.resumeUrl()),
+                app.appliedAt()
+        );
+    }
+
+    private record VacancySummary(String title, boolean open) {
+    }
+
+    public record CandidateApplicationView(
+            UUID id,
+            UUID vacancyId,
+            String vacancyTitle,
+            boolean vacancyOpen,
+            ApplicationStatus status,
+            boolean editable,
+            Integer matchingScore,
+            String comment,
+            String resumeFileName,
+            Instant appliedAt
+    ) {
     }
 
     public record ApplyPageState(
