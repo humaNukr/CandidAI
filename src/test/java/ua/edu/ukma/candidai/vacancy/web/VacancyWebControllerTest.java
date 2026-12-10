@@ -525,4 +525,23 @@ class VacancyWebControllerTest {
                 .contains("Редагувати")
                 .doesNotContain("id=\"btn-apply-" + VACANCY_RESPONSE_1.id() + "\"");
     }
+
+    @Test
+    @DisplayName("showVacancy - should expose the candidate's own application status on the detail page")
+    @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
+    void givenCandidateWithApplication_showVacancy_shouldExposeAppliedStatus() throws Exception {
+        UUID vacancyId = VACANCY_RESPONSE_1.id();
+        UUID candidateId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        when(vacancyService.getVacancyById(vacancyId)).thenReturn(VACANCY_RESPONSE_1);
+        when(userApi.getUserNotificationProfileByEmail("candidate@candidai.com")).thenReturn(
+                java.util.Optional.of(new ua.edu.ukma.candidai.user.UserNotificationProfile(
+                        candidateId, "Jane Doe", "candidate@candidai.com", null)));
+        when(candidateApplicationLookup.findAppliedVacancyStatusesByCandidateId(candidateId))
+                .thenReturn(java.util.Map.of(vacancyId, "APPLIED"));
+
+        mockMvc.perform(get(VACANCIES_URL + "/" + vacancyId))
+                .andExpect(status().isOk())
+                .andExpect(view().name("vacancies/detail"))
+                .andExpect(model().attribute("appliedStatus", "APPLIED"));
+    }
 }

@@ -106,9 +106,6 @@ public class ApplicationReviewFacade {
     }
 
     private ScreeningReportView resolveScreeningReport(UUID applicationId) {
-        if (screeningLookup == null) {
-            return null;
-        }
         return screeningLookup.flatMap(lookup -> lookup.findLatestScreening(applicationId)).orElse(null);
     }
 

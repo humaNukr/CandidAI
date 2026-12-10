@@ -547,5 +547,39 @@ class ApplicationWebControllerTest {
                 .contains("placeholder=\"+380 50 123 45 67\"")
                 .contains("Завантажте резюме у форматі PDF або DOCX (до 10 МБ).");
     }
-}
 
+    @Test
+    @DisplayName("submitApplication - should re-render the form with an error when the candidate profile is missing")
+    @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
+    void givenMissingCandidateProfile_submitApplication_shouldRenderFormWithGlobalError() throws Exception {
+        when(vacancyApi.getVacancyDetails(VACANCY_ID)).thenReturn(
+                new VacancyDetails(VACANCY_ID, "Java Developer", "Description", List.of(), List.of(), "Senior")
+        );
+        when(userApi.getUserNotificationProfileByEmail("candidate@candidai.com")).thenReturn(Optional.empty());
+
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", pdfResumeFile()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("applications/apply-form"))
+                .andExpect(model().attributeHasErrors("form"));
+
+        verify(applicationService, never()).apply(any(ApplyForVacancyRequest.class));
+    }
+
+    @Test
+    @DisplayName("submitApplication - should reject resume files larger than 10 MB with a field error")
+    @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
+    void givenOversizedResume_submitApplication_shouldReturnFieldError() throws Exception {
+        when(vacancyApi.getVacancyDetails(VACANCY_ID)).thenReturn(
+                new VacancyDetails(VACANCY_ID, "Java Developer", "Description", List.of(), List.of(), "Senior")
+        );
+        MockMultipartFile bigPdf = new MockMultipartFile("resumeFile", "big.pdf", "application/pdf",
+                new byte[(int) ApplyWebFacade.MAX_RESUME_SIZE_BYTES + 1]);
+
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", bigPdf))
+                .andExpect(status().isOk())
+                .andExpect(view().name("applications/apply-form"))
+                .andExpect(model().attributeHasFieldErrors("form", "resumeFile"));
+
+        verify(fileStorageService, never()).storeFile(any());
+    }
+}

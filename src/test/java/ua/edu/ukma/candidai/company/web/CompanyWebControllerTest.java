@@ -185,4 +185,37 @@ class CompanyWebControllerTest {
 
         verify(companyService).deleteCompany(DEFAULT_COMPANY_ID);
     }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("POST /companies/{id}/edit - blank name should re-render the edit form with errors")
+    void givenBlankName_updateCompany_shouldRerenderEditForm() throws Exception {
+        when(companyService.getCompanyById(DEFAULT_COMPANY_ID)).thenReturn(sampleCompanyResponse());
+
+        mockMvc.perform(post(COMPANIES_URL + "/" + DEFAULT_COMPANY_ID + "/edit")
+                        .param("name", "")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("companies/edit"))
+                .andExpect(model().attributeHasFieldErrors("editForm", "name"))
+                .andExpect(model().attributeExists("company"));
+
+        verify(companyService, never()).updateCompany(any(), any());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("POST /companies/{id}/edit - duplicate name should attach the conflict to the name field")
+    void givenDuplicateName_updateCompany_shouldAttachFieldError() throws Exception {
+        when(companyService.getCompanyById(DEFAULT_COMPANY_ID)).thenReturn(sampleCompanyResponse());
+        when(companyService.updateCompany(eq(DEFAULT_COMPANY_ID), any()))
+                .thenThrow(new DuplicateResourceException("Company already exists"));
+
+        mockMvc.perform(post(COMPANIES_URL + "/" + DEFAULT_COMPANY_ID + "/edit")
+                        .param("name", DEFAULT_NAME)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("companies/edit"))
+                .andExpect(model().attributeHasFieldErrors("editForm", "name"));
+    }
 }

@@ -177,4 +177,41 @@ class UserWebControllerTest {
 
         verify(userService).deleteUser(DEFAULT_USER_ID);
     }
+
+    @Test
+    @WithMockUser(username = "admin@candidai.com", roles = "ADMIN")
+    @DisplayName("POST /admin/users - invalid form should re-render the list with field errors")
+    void givenInvalidForm_createUser_shouldRerenderListWithErrors() throws Exception {
+        when(userService.getAllUsers(isNull())).thenReturn(List.of(sampleUser(DEFAULT_EMAIL)));
+
+        mockMvc.perform(post(USERS_URL)
+                        .param("fullName", "")
+                        .param("email", "not-an-email")
+                        .param("password", "1")
+                        .param("role", "CANDIDATE")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/users"))
+                .andExpect(model().attributeHasFieldErrors("createForm", "fullName", "email", "password"))
+                .andExpect(model().attributeExists("users", "roles"));
+
+        verify(userService, never()).createUser(any());
+    }
+
+    @Test
+    @WithMockUser(username = "admin@candidai.com", roles = "ADMIN")
+    @DisplayName("POST /admin/users/{id}/edit - blank full name should re-render the edit form")
+    void givenBlankFullName_updateUser_shouldRerenderEditForm() throws Exception {
+        when(userService.getUserById(DEFAULT_USER_ID)).thenReturn(sampleUser(DEFAULT_EMAIL));
+
+        mockMvc.perform(post(USERS_URL + "/" + DEFAULT_USER_ID + "/edit")
+                        .param("fullName", "")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/user-edit"))
+                .andExpect(model().attributeHasFieldErrors("editForm", "fullName"))
+                .andExpect(model().attributeExists("user"));
+
+        verify(userService, never()).updateUser(any(), any());
+    }
 }

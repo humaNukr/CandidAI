@@ -226,4 +226,23 @@ class ApplicationReviewFacadeTest {
 
         assertThat(actual).isEqualTo("Application status updated successfully!");
     }
+
+    @Test
+    @DisplayName("loadResume should resolve the DOCX media type for .docx resumes")
+    void givenDocxResume_loadResume_shouldReturnDocxMediaType() {
+        ApplicationResponse app = new ApplicationResponse(
+                DEFAULT_APPLICATION_ID, DEFAULT_VACANCY_ID, DEFAULT_CANDIDATE_ID, DEFAULT_CANDIDATE_NAME,
+                DEFAULT_EMAIL, DEFAULT_PHONE, "https://storage.candidai.ukma.edu.ua/resumes/cv.docx",
+                ApplicationStatus.APPLIED, null, null, DEFAULT_NOW, DEFAULT_NOW
+        );
+        ByteArrayResource resource = new ByteArrayResource("docx-bytes".getBytes());
+        when(applicationService.getById(DEFAULT_APPLICATION_ID)).thenReturn(app);
+        when(fileStorageService.loadFileAsResource("cv.docx")).thenReturn(resource);
+
+        ApplicationReviewFacade.ResumeDownload actual = reviewFacade.loadResume(DEFAULT_APPLICATION_ID);
+
+        assertThat(actual.mediaType().toString())
+                .isEqualTo("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        assertThat(actual.fileName()).isEqualTo("cv.docx");
+    }
 }

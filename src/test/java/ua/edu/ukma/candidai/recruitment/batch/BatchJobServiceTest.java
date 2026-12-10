@@ -96,4 +96,28 @@ class BatchJobServiceTest {
         assertThatThrownBy(() -> batchJobService.loadExportFile(2L))
                 .isInstanceOf(SecurityException.class);
     }
+
+    @Test
+    @DisplayName("loadExportFile - should throw ResourceNotFoundException when execution has no outputFile")
+    void givenExecutionWithoutOutputFile_loadExportFile_shouldThrowResourceNotFound() {
+        JobExecution execution = new JobExecution(3L, new JobInstance(3L, "applicationExportJob"), new JobParameters());
+        when(jobRepository.getJobExecution(3L)).thenReturn(execution);
+
+        assertThatThrownBy(() -> batchJobService.loadExportFile(3L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("3");
+    }
+
+    @Test
+    @DisplayName("loadExportFile - should throw ResourceNotFoundException when the CSV is missing on disk")
+    void givenMissingCsvOnDisk_loadExportFile_shouldThrowResourceNotFound(@TempDir Path tempDir) {
+        JobParameters params = new JobParametersBuilder().addString("outputFile", "absent.csv").toJobParameters();
+        JobExecution execution = new JobExecution(4L, new JobInstance(4L, "applicationExportJob"), params);
+        when(jobRepository.getJobExecution(4L)).thenReturn(execution);
+        batchJobService.setExportDir(tempDir.toString());
+
+        assertThatThrownBy(() -> batchJobService.loadExportFile(4L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("absent.csv");
+    }
 }
