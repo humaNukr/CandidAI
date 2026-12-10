@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.assessment.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.assessment.dto.AiAnalysisHistoryItem;
 import ua.edu.ukma.candidai.assessment.dto.AiScreeningResult;
@@ -29,9 +31,11 @@ import ua.edu.ukma.candidai.assessment.model.AiAnalysisStatus;
 import ua.edu.ukma.candidai.assessment.service.AssessmentService;
 import ua.edu.ukma.candidai.assessment.service.DocumentVisionAnalysisService;
 import ua.edu.ukma.candidai.assessment.web.dto.AnalyzeDocumentForm;
+import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 
 import java.io.UncheckedIOException;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -96,16 +100,36 @@ public class AssessmentWebController {
     @PostMapping("/applications/{applicationId}/retry")
     public String retryScreening(
             @PathVariable UUID applicationId,
+            @RequestParam(required = false) String redirectTo,
             RedirectAttributes redirectAttributes,
             Locale locale) {
         AiScreeningResult result = assessmentService.executeScreening(applicationId);
-        return redirectSuccess(
-                redirectAttributes,
-                "assessment.msg.retried",
-                new Object[]{applicationId, result.status()},
-                "AI screening executed for application " + applicationId + " with status " + result.status(),
-                locale
+        redirectAttributes.addFlashAttribute(
+                FLASH_SUCCESS,
+                resolveMessage(
+                        "assessment.msg.retried",
+                        new Object[]{applicationId, result.status()},
+                        "AI screening executed for application " + applicationId + " with status " + result.status(),
+                        locale
+                )
         );
+        return resolveRetryRedirect(applicationId, redirectTo);
+    }
+
+    // Surface HIRED/terminal screening blocks as flash error rather than an unrecoverable error view.
+    @ExceptionHandler(InvalidStateTransitionException.class)
+    public String handleInvalidScreeningState(
+            InvalidStateTransitionException ex,
+            HttpServletRequest request,
+            RedirectAttributes redirectAttributes) {
+        log.warn("Rejected AI screening retry: {}", ex.getMessage());
+        redirectAttributes.addFlashAttribute(FLASH_ERROR, ex.getMessage());
+        String applicationId = resolvePathVariable(request, "applicationId");
+        String redirectTo = request.getParameter("redirectTo");
+        if (!applicationId.isEmpty() && "application".equalsIgnoreCase(redirectTo)) {
+            return "redirect:/applications/" + applicationId;
+        }
+        return REDIRECT_ASSESSMENTS;
     }
 
     // Catch MaxUploadSizeExceededException from oversized multipart requests and flash localized feedback.
@@ -147,5 +171,21 @@ public class AssessmentWebController {
 
     private String resolveMessage(String code, Object[] args, String defaultMessage, Locale locale) {
         return messageSource.getMessage(code, args, defaultMessage, locale);
+    }
+
+    private static String resolveRetryRedirect(UUID applicationId, String redirectTo) {
+        // Restrict redirect target to a fixed internal destination to prevent open-redirect bugs.
+        if ("application".equalsIgnoreCase(redirectTo)) {
+            return "redirect:/applications/" + applicationId;
+        }
+        return REDIRECT_ASSESSMENTS;
+    }
+
+    private static String resolvePathVariable(HttpServletRequest request, String name) {
+        Object attribute = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+        if (attribute instanceof Map<?, ?> variables && variables.get(name) instanceof String value) {
+            return value;
+        }
+        return "";
     }
 }

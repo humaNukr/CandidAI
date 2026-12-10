@@ -21,9 +21,6 @@
                 <li class="nav-item">
                     <a class="nav-link" th:href="@{/vacancies}" th:text="#{nav.vacancies}">Вакансії</a>
                 </li>
-                <li class="nav-item" sec:authorize="hasAnyRole('RECRUITER', 'ADMIN')">
-                    <a class="nav-link" th:href="@{/vacancies/new}" th:text="#{nav.createVacancy}">+ Створити вакансію</a>
-                </li>
                 <li class="nav-item" sec:authorize="hasAnyRole('TECH_LEAD', 'RECRUITER', 'ADMIN')">
                     <a class="nav-link" th:href="@{/interviews}" th:text="#{nav.interviews}">Співбесіди</a>
                 </li>
@@ -37,7 +34,13 @@
                     <a class="nav-link" th:href="@{/assessments}" th:text="#{nav.assessments}">AI Скринінг</a>
                 </li>
                 <li class="nav-item" sec:authorize="hasRole('ADMIN')">
-                    <a class="nav-link" th:href="@{/admin/batch}" th:text="#{nav.batchAdmin}">Пакетний експорт</a>
+                    <a class="nav-link" th:href="@{/admin/users}" th:text="#{nav.users}">Користувачі</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasRole('ADMIN')">
+                    <a class="nav-link" th:href="@{/admin/audit}" th:text="#{nav.audit}">Аудит</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasRole('ADMIN')">
+                    <a class="nav-link" th:href="@{/admin/batch}" th:text="#{nav.batchAdmin}">Batch-адмінка</a>
                 </li>
             </ul>
         </div>

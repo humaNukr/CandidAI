@@ -16,6 +16,7 @@ import ua.edu.ukma.candidai.assessment.service.AssessmentService;
 import ua.edu.ukma.candidai.assessment.service.DocumentVisionAnalysisService;
 import ua.edu.ukma.candidai.common.config.MethodSecurityConfiguration;
 import ua.edu.ukma.candidai.common.config.TestSecurityConfiguration;
+import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 import ua.edu.ukma.candidai.common.exception.WebExceptionAdvice;
 
 import java.io.IOException;
@@ -170,6 +171,31 @@ class AssessmentWebControllerTest {
                 .andExpect(flash().attributeExists("successMessage"));
 
         verify(assessmentService).executeScreening(SAMPLE_APP_ID);
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("POST /assessments/applications/{id}/retry?redirectTo=application - redirects to application")
+    void givenApplicationRedirect_retryScreening_shouldRedirectToApplicationDetail() throws Exception {
+        when(assessmentService.executeScreening(SAMPLE_APP_ID)).thenReturn(aCompletedScreeningResult());
+
+        mockMvc.perform(post(RETRY_URL).param("redirectTo", "application").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/applications/" + SAMPLE_APP_ID))
+                .andExpect(flash().attributeExists("successMessage"));
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("POST /assessments/applications/{id}/retry - InvalidStateTransitionException flashes error")
+    void givenHiredApplication_retryScreening_shouldFlashErrorAndRedirect() throws Exception {
+        when(assessmentService.executeScreening(SAMPLE_APP_ID))
+                .thenThrow(new InvalidStateTransitionException("Cannot run AI screening for hired application"));
+
+        mockMvc.perform(post(RETRY_URL).param("redirectTo", "application").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/applications/" + SAMPLE_APP_ID))
+                .andExpect(flash().attribute("errorMessage", "Cannot run AI screening for hired application"));
     }
 
     @Test

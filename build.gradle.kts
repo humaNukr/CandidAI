@@ -160,6 +160,23 @@ tasks.jacocoTestReport {
     }
 }
 
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    val envFile = rootProject.file(".env")
+    if (envFile.exists()) {
+        envFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
+            .forEach { line ->
+                val idx = line.indexOf('=')
+                val key = line.substring(0, idx).trim()
+                val value = line.substring(idx + 1).trim()
+                if (value.isNotEmpty() && !environment.containsKey(key)) {
+                    environment(key, value)
+                }
+            }
+    }
+}
+
 tasks.register<Exec>("runNewman") {
     group = "verification"
     description = "Runs Postman E2E API tests via Newman CLI"

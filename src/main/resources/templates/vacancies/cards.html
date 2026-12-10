@@ -88,7 +88,9 @@
                               th:classappend="${vac.status == T(ua.edu.ukma.candidai.vacancy.model.VacancyStatus).OPEN} ? 'bg-success' : 'bg-secondary'"
                               th:text="${vac.status}">OPEN</span>
                     </div>
-                    <h5 class="card-title fw-bold" th:text="${vac.title}">Senior Java Engineer</h5>
+                    <h5 class="card-title fw-bold">
+                        <a th:href="@{/vacancies/{id}(id=${vac.id})}" class="text-decoration-none" th:text="${vac.title}">Senior Java Engineer</a>
+                    </h5>
                     <p class="card-subtitle mb-2 text-muted small" th:text="${vac.specialization} + ' • ' + ${vac.seniorityLevel}">Backend • Senior</p>
                     <p class="card-text small text-secondary flex-grow-1" th:text="${vac.description}">Job description...</p>
                     <div class="border-top pt-2 mt-2">
@@ -106,6 +108,10 @@
                             <span th:if="${vac.salaryMin == null and vac.salaryMax == null}" class="text-muted">—</span>
                         </div>
                         <div class="d-flex justify-content-end gap-1">
+                            <a th:href="@{/vacancies/{id}(id=${vac.id})}"
+                               class="btn btn-sm btn-outline-secondary"
+                               th:id="'btn-details-' + ${vac.id}"
+                               th:text="#{vacancies.btn.details}">Деталі</a>
                             <th:block sec:authorize="hasRole('CANDIDATE')">
                                 <a th:if="${appliedVacancies != null and appliedVacancies.containsKey(vac.id)}"
                                    th:href="@{/vacancies/{id}/apply(id=${vac.id})}"

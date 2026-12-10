@@ -68,9 +68,12 @@ public class ApplicationWebController {
             Locale locale) {
 
         String email = currentEmail(authentication);
+        ApplyPageState editState = applyWebFacade.loadEditState(vacancyId, email);
+        validateResumeFile(form, editState.edit(), bindingResult, locale);
+
         if (bindingResult.hasErrors()) {
             populateVacancyDetails(vacancyId, model);
-            populateEditState(applyWebFacade.loadEditState(vacancyId, email), model);
+            populateEditState(editState, model);
             return APPLY_FORM_VIEW;
         }
 
@@ -78,9 +81,12 @@ public class ApplicationWebController {
             ApplySubmission submission = applyWebFacade.submit(vacancyId, email, form);
             return switch (submission.outcome()) {
                 case CANDIDATE_NOT_FOUND -> {
-                    bindingResult.reject("application.candidate.notFound", "Candidate profile not found");
+                    bindingResult.reject(
+                            "application.candidate.notFound",
+                            message("application.candidate.notFound", locale)
+                    );
                     populateVacancyDetails(vacancyId, model);
-                    populateEditState(applyWebFacade.loadEditState(vacancyId, email), model);
+                    populateEditState(editState, model);
                     yield APPLY_FORM_VIEW;
                 }
                 case LOCKED -> redirectWithMessage(redirectAttributes, ERROR_MESSAGE,
@@ -110,7 +116,35 @@ public class ApplicationWebController {
         populateVacancyDetails(vacancyId, model);
         List<ApplicationResponse> applications = applicationService.getApplicationsByVacancy(vacancyId, true);
         model.addAttribute("applications", applications);
+        model.addAttribute("resumeHrefs", applyWebFacade.resolveResumeHrefs(applications));
         return "applications/list";
+    }
+
+    private void validateResumeFile(ApplyForm form, boolean isEdit, BindingResult bindingResult, Locale locale) {
+        if (!ApplyWebFacade.hasUploadedFile(form.resumeFile())) {
+            // New applications require a file upload; edits keep the previously uploaded resume.
+            if (!isEdit && !bindingResult.hasFieldErrors("resumeFile")) {
+                bindingResult.rejectValue(
+                        "resumeFile",
+                        "application.resumeFile.required",
+                        message("application.resumeFile.required", locale)
+                );
+            }
+            return;
+        }
+        if (!ApplyWebFacade.isSupportedResumeExtension(form.resumeFile())) {
+            bindingResult.rejectValue(
+                    "resumeFile",
+                    "application.resumeFile.invalidType",
+                    message("application.resumeFile.invalidType", locale)
+            );
+        } else if (form.resumeFile().getSize() > ApplyWebFacade.MAX_RESUME_SIZE_BYTES) {
+            bindingResult.rejectValue(
+                    "resumeFile",
+                    "application.resumeFile.tooLarge",
+                    message("application.resumeFile.tooLarge", locale)
+            );
+        }
     }
 
     private static String currentEmail(Authentication authentication) {
@@ -122,6 +156,9 @@ public class ApplicationWebController {
         model.addAttribute("canEdit", state.canEdit());
         if (state.applicationStatus() != null) {
             model.addAttribute("applicationStatus", state.applicationStatus());
+        }
+        if (state.existingResumeName() != null) {
+            model.addAttribute("existingResumeName", state.existingResumeName());
         }
     }
 

@@ -55,11 +55,12 @@
                 <th th:text="#{assessment.th.score}">Оцінка</th>
                 <th th:text="#{assessment.th.summary}">Резюме</th>
                 <th th:text="#{assessment.th.createdAt}">Створено</th>
+                <th th:text="#{assessment.th.actions}">Дії</th>
             </tr>
             </thead>
             <tbody>
             <tr th:if="${historyPage.empty}">
-                <td colspan="6" class="text-center text-muted py-4" th:text="#{assessment.history.empty}">Записів AI-аналізу не знайдено.</td>
+                <td colspan="7" class="text-center text-muted py-4" th:text="#{assessment.history.empty}">Записів AI-аналізу не знайдено.</td>
             </tr>
             <tr th:each="item : ${historyPage.content}">
                 <td th:text="${item.fileName()}">resume.png</td>
@@ -71,7 +72,22 @@
                 </td>
                 <td th:text="${item.matchingScore()}">85</td>
                 <td th:text="${item.summary()}">Summary</td>
-                <td th:text="${item.createdAt()}">2026-12-08T10:00:00Z</td>
+                <td th:text="${#temporals.format(item.createdAt(), 'dd.MM.yyyy HH:mm')}">08.12.2026 10:00</td>
+                <td>
+                    <div th:if="${item.applicationId() != null}" class="d-flex gap-1">
+                        <a th:href="@{/applications/{id}(id=${item.applicationId()})}"
+                           class="btn btn-sm btn-outline-secondary"
+                           th:text="#{assessment.btn.application}">Заявка</a>
+                        <form th:action="@{/assessments/applications/{id}/retry(id=${item.applicationId()})}"
+                              method="post"
+                              class="m-0">
+                            <button type="submit"
+                                    class="btn btn-sm btn-outline-primary"
+                                    th:text="#{assessment.btn.retry}">Повторити</button>
+                        </form>
+                    </div>
+                    <span th:unless="${item.applicationId() != null}" class="text-muted">—</span>
+                </td>
             </tr>
             </tbody>
         </table>

@@ -2,6 +2,7 @@ package ua.edu.ukma.candidai.recruitment.web;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import ua.edu.ukma.candidai.common.storage.FileStorageService;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.request.ApplyForVacancyRequest;
@@ -13,9 +14,12 @@ import ua.edu.ukma.candidai.user.UserNotificationProfile;
 import ua.edu.ukma.candidai.vacancy.VacancyApi;
 import ua.edu.ukma.candidai.vacancy.VacancyDetails;
 
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Orchestrates the candidate "apply for vacancy" web flow so that {@link ApplicationWebController}
@@ -24,6 +28,11 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ApplyWebFacade {
+
+    public static final long MAX_RESUME_SIZE_BYTES = 10L * 1024 * 1024;
+    public static final String STORAGE_URL_PREFIX = "https://storage.candidai.ukma.edu.ua/resumes/";
+    private static final String API_DOWNLOAD_PREFIX = "/api/v1/resumes/download/";
+    private static final int UUID_PREFIX_SEPARATOR_INDEX = 36;
 
     private final ApplicationService applicationService;
     private final FileStorageService fileStorageService;
@@ -49,15 +58,18 @@ public class ApplyWebFacade {
             ApplyForm form = new ApplyForm(
                     application.candidateName(),
                     application.email(),
-                    Objects.requireNonNullElse(application.phone(), ""),
-                    Objects.requireNonNullElse(application.resumeUrl(), "")
+                    Objects.requireNonNullElse(application.phone(), "")
             );
-            return ApplyPageState.forExisting(form, application.status());
+            return ApplyPageState.forExisting(
+                    form,
+                    application.status(),
+                    extractDisplayFileName(application.resumeUrl())
+            );
         }
 
         String candidateName = profile.map(UserNotificationProfile::fullName).orElse("");
         String email = Objects.requireNonNullElse(candidateEmail, "");
-        return ApplyPageState.forNew(new ApplyForm(Objects.requireNonNullElse(candidateName, ""), email, "", ""));
+        return ApplyPageState.forNew(new ApplyForm(Objects.requireNonNullElse(candidateName, ""), email, ""));
     }
 
     /**
@@ -66,7 +78,11 @@ public class ApplyWebFacade {
     public ApplyPageState loadEditState(UUID vacancyId, String candidateEmail) {
         return findProfile(candidateEmail)
                 .flatMap(p -> applicationService.findCandidateApplication(vacancyId, p.userId()))
-                .map(existing -> ApplyPageState.forExisting(null, existing.status()))
+                .map(existing -> ApplyPageState.forExisting(
+                        null,
+                        existing.status(),
+                        extractDisplayFileName(existing.resumeUrl())
+                ))
                 .orElseGet(() -> ApplyPageState.forNew(null));
     }
 
@@ -79,13 +95,13 @@ public class ApplyWebFacade {
             return new ApplySubmission(ApplySubmission.Outcome.CANDIDATE_NOT_FOUND, null);
         }
 
-        ApplyForVacancyRequest request = toRequest(vacancyId, candidateId.get(), form, resolveResumeUrl(form));
         Optional<ApplicationResponse> existing = applicationService.findCandidateApplication(
                 vacancyId, candidateId.get()
         );
 
         if (existing.isEmpty()) {
-            applicationService.apply(request);
+            String resumeUrl = storeResume(form.resumeFile());
+            applicationService.apply(toRequest(vacancyId, candidateId.get(), form, resumeUrl));
             return new ApplySubmission(ApplySubmission.Outcome.CREATED, ApplicationStatus.APPLIED);
         }
 
@@ -95,8 +111,75 @@ public class ApplyWebFacade {
             return new ApplySubmission(ApplySubmission.Outcome.LOCKED, currentStatus);
         }
 
-        applicationService.updateApplication(vacancyId, candidateId.get(), request);
+        // Preserve previously uploaded resume when candidate edits only contact details without uploading a new file.
+        String resumeUrl = hasUploadedFile(form.resumeFile())
+                ? storeResume(form.resumeFile())
+                : existing.get().resumeUrl();
+        applicationService.updateApplication(
+                vacancyId,
+                candidateId.get(),
+                toRequest(vacancyId, candidateId.get(), form, resumeUrl)
+        );
         return new ApplySubmission(ApplySubmission.Outcome.UPDATED, currentStatus);
+    }
+
+    public Map<UUID, String> resolveResumeHrefs(java.util.List<ApplicationResponse> applications) {
+        return applications.stream()
+                .filter(app -> app.resumeUrl() != null && !app.resumeUrl().isBlank())
+                .collect(Collectors.toMap(
+                        ApplicationResponse::id,
+                        ApplyWebFacade::resolveResumeHref
+                ));
+    }
+
+    public static String resolveResumeHref(ApplicationResponse app) {
+        if (app == null || app.resumeUrl() == null || app.resumeUrl().isBlank()) {
+            return null;
+        }
+        // Route locally stored resumes through the session-authenticated web endpoint instead of the fake domain.
+        if (isLocalStoredResume(app.resumeUrl())) {
+            return "/applications/" + app.id() + "/resume";
+        }
+        return app.resumeUrl();
+    }
+
+    public static boolean isLocalStoredResume(String resumeUrl) {
+        if (resumeUrl == null || resumeUrl.isBlank()) {
+            return false;
+        }
+        String trimmed = resumeUrl.trim();
+        return trimmed.startsWith(STORAGE_URL_PREFIX)
+                || trimmed.startsWith(API_DOWNLOAD_PREFIX)
+                || (!trimmed.startsWith("http://") && !trimmed.startsWith("https://"));
+    }
+
+    public static String extractDisplayFileName(String resumeUrl) {
+        if (resumeUrl == null || resumeUrl.isBlank()) {
+            return null;
+        }
+        String segment = resumeUrl.trim();
+        int queryIdx = segment.indexOf('?');
+        if (queryIdx >= 0) {
+            segment = segment.substring(0, queryIdx);
+        }
+        int lastSlash = segment.lastIndexOf('/');
+        String fileName = lastSlash >= 0 ? segment.substring(lastSlash + 1) : segment;
+        // Strip the "<uuid>_" storage prefix when displaying to the candidate.
+        if (fileName.length() > UUID_PREFIX_SEPARATOR_INDEX + 1
+                && fileName.charAt(UUID_PREFIX_SEPARATOR_INDEX) == '_') {
+            return fileName.substring(UUID_PREFIX_SEPARATOR_INDEX + 1);
+        }
+        return fileName;
+    }
+
+    public static boolean hasUploadedFile(MultipartFile file) {
+        return file != null && !file.isEmpty();
+    }
+
+    public static boolean isSupportedResumeExtension(MultipartFile file) {
+        String name = file.getOriginalFilename();
+        String lower = name != null ? name.toLowerCase(Locale.ROOT) : "";
+        return lower.endsWith(".pdf") || lower.endsWith(".docx");
     }
 
     private Optional<UserNotificationProfile> findProfile(String email) {
@@ -106,12 +189,19 @@ public class ApplyWebFacade {
         return userApi.getUserNotificationProfileByEmail(email);
     }
 
-    private String resolveResumeUrl(ApplyForm form) {
-        if (form.resumeFile() != null && !form.resumeFile().isEmpty()) {
-            String storedFileName = fileStorageService.storeFile(form.resumeFile());
-            return "/api/v1/resumes/download/" + storedFileName;
+    private String storeResume(MultipartFile file) {
+        if (!hasUploadedFile(file)) {
+            throw new IllegalArgumentException("Resume file is required");
         }
-        return form.resumeUrl();
+        if (file.getSize() > MAX_RESUME_SIZE_BYTES) {
+            throw new IllegalArgumentException("Resume file size must not exceed 10 MB");
+        }
+        if (!isSupportedResumeExtension(file)) {
+            throw new IllegalArgumentException("Only PDF and DOCX resume files are supported");
+        }
+        String storedFileName = fileStorageService.storeFile(file);
+        // Full URL satisfies @URL on ApplyForVacancyRequest; web UI serves it via /applications/{id}/resume.
+        return STORAGE_URL_PREFIX + storedFileName;
     }
 
     private static ApplyForVacancyRequest toRequest(
@@ -127,14 +217,20 @@ public class ApplyWebFacade {
         );
     }
 
-    public record ApplyPageState(ApplyForm form, boolean edit, boolean canEdit, String applicationStatus) {
+    public record ApplyPageState(
+            ApplyForm form,
+            boolean edit,
+            boolean canEdit,
+            String applicationStatus,
+            String existingResumeName
+    ) {
 
         static ApplyPageState forNew(ApplyForm form) {
-            return new ApplyPageState(form, false, true, null);
+            return new ApplyPageState(form, false, true, null, null);
         }
 
-        static ApplyPageState forExisting(ApplyForm form, ApplicationStatus status) {
-            return new ApplyPageState(form, true, status.isCandidateEditable(), status.name());
+        static ApplyPageState forExisting(ApplyForm form, ApplicationStatus status, String existingResumeName) {
+            return new ApplyPageState(form, true, status.isCandidateEditable(), status.name(), existingResumeName);
         }
     }
 

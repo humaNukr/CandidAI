@@ -106,37 +106,29 @@
 
                         <div class="mb-3">
                             <label for="resumeFile" class="form-label fw-semibold">
-                                <span>Файл резюме (PDF/DOCX)</span>
+                                <span th:text="#{application.resumeFile.label}">Файл резюме (PDF/DOCX)</span>
+                                <span th:if="${!isEdit}" class="text-danger">*</span>
                             </label>
+                            <div th:if="${existingResumeName != null}" class="small text-muted mb-2">
+                                <span th:text="#{application.resumeFile.current}">Поточне резюме:</span>
+                                <strong th:text="${existingResumeName}">resume.pdf</strong>
+                            </div>
                             <input type="file"
                                    id="resumeFile"
-                                   name="resumeFile"
+                                   th:field="*{resumeFile}"
                                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                                    class="form-control"
-                                   th:disabled="${!canEdit}">
-                            <div class="form-text text-muted">
-                                Завантажте PDF або DOCX, або вкажіть пряме посилання нижче.
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="resumeUrl" class="form-label fw-semibold">
-                                <span th:text="#{application.resumeUrl.label}">Посилання на резюме (PDF/DOCX)</span>
-                            </label>
-                            <input type="url"
-                                   id="resumeUrl"
-                                   th:field="*{resumeUrl}"
-                                   class="form-control"
                                    th:errorclass="is-invalid"
-                                   th:placeholder="#{application.resumeUrl.placeholder}"
-                                   th:disabled="${!canEdit}">
+                                   th:disabled="${!canEdit}"
+                                   th:required="${!isEdit}">
                             <div class="invalid-feedback"
-                                 th:if="${#fields.hasErrors('resumeUrl')}"
-                                 th:errors="*{resumeUrl}">
-                                Вкажіть дійсне URL-посилання на резюме
+                                 th:if="${#fields.hasErrors('resumeFile')}"
+                                 th:errors="*{resumeFile}">
+                                Оберіть PDF або DOCX файл (до 10 МБ)
                             </div>
-                            <div class="form-text text-muted" th:text="#{application.resumeUrl.hint}">
-                                Пряме посилання на завантажене резюме у хмарному сховищі.
+                            <div class="form-text text-muted"
+                                 th:text="${isEdit} ? #{application.resumeFile.hint.edit} : #{application.resumeFile.hint}">
+                                Завантажте резюме у форматі PDF або DOCX (до 10 МБ).
                             </div>
                         </div>
 

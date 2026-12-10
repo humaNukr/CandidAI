@@ -17,10 +17,12 @@ import ua.edu.ukma.candidai.common.candidate.CandidateApplicationLookup;
 import ua.edu.ukma.candidai.common.config.MethodSecurityConfiguration;
 import ua.edu.ukma.candidai.common.config.TestSecurityConfiguration;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
+import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.exception.WebExceptionAdvice;
 import ua.edu.ukma.candidai.user.UserApi;
 import ua.edu.ukma.candidai.vacancy.dto.request.CreateVacancyRequest;
+import ua.edu.ukma.candidai.vacancy.dto.request.UpdateVacancyStatusRequest;
 import ua.edu.ukma.candidai.vacancy.model.VacancyStatus;
 import ua.edu.ukma.candidai.vacancy.service.VacancyService;
 import ua.edu.ukma.candidai.vacancy.web.dto.CreateVacancyForm;
@@ -290,15 +292,83 @@ class VacancyWebControllerTest {
     }
 
     @Test
-    @DisplayName("showVacancy - should redirect to /vacancies when vacancy exists")
+    @DisplayName("showVacancy - should render detail view when vacancy exists")
     @WithAnonymousUser
-    void givenExistingId_showVacancy_shouldRedirectToVacancies() throws Exception {
+    void givenExistingId_showVacancy_shouldRenderDetailView() throws Exception {
         UUID vacancyId = UUID.fromString("00000000-0000-0000-0000-000000000001");
         when(vacancyService.getVacancyById(vacancyId)).thenReturn(VACANCY_RESPONSE_1);
 
         mockMvc.perform(get(VACANCIES_URL + "/" + vacancyId))
+                .andExpect(status().isOk())
+                .andExpect(view().name("vacancies/detail"))
+                .andExpect(model().attribute("vacancy", VACANCY_RESPONSE_1))
+                .andExpect(model().attributeExists("availableStatuses"));
+    }
+
+    @Test
+    @DisplayName("updateVacancyStatus - should transition status and redirect to detail view")
+    @WithMockUser(username = RECRUITER_EMAIL, roles = "RECRUITER")
+    void givenRecruiterRole_updateVacancyStatus_shouldUpdateAndRedirect() throws Exception {
+        UUID vacancyId = VACANCY_RESPONSE_1.id();
+
+        mockMvc.perform(post(VACANCIES_URL + "/" + vacancyId + "/status")
+                        .param("status", "PAUSED")
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(VACANCIES_URL));
+                .andExpect(redirectedUrl(VACANCIES_URL + "/" + vacancyId))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        verify(vacancyService).updateVacancyStatus(vacancyId, new UpdateVacancyStatusRequest(VacancyStatus.PAUSED));
+    }
+
+    @Test
+    @DisplayName("updateVacancyStatus - should flash error on InvalidStateTransitionException")
+    @WithMockUser(username = RECRUITER_EMAIL, roles = "RECRUITER")
+    void givenInvalidTransition_updateVacancyStatus_shouldFlashErrorAndRedirect() throws Exception {
+        UUID vacancyId = VACANCY_RESPONSE_1.id();
+        when(vacancyService.updateVacancyStatus(vacancyId, new UpdateVacancyStatusRequest(VacancyStatus.OPEN)))
+                .thenThrow(new InvalidStateTransitionException("Cannot transition"));
+
+        mockMvc.perform(post(VACANCIES_URL + "/" + vacancyId + "/status")
+                        .param("status", "OPEN")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(VACANCIES_URL + "/" + vacancyId))
+                .andExpect(flash().attribute("errorMessage", "Cannot transition"));
+    }
+
+    @Test
+    @DisplayName("updateVacancyStatus - should forbid CANDIDATE with 403")
+    @WithMockUser(username = CANDIDATE_EMAIL, roles = "CANDIDATE")
+    void givenCandidateRole_updateVacancyStatus_shouldReturnForbidden() throws Exception {
+        mockMvc.perform(post(VACANCIES_URL + "/" + VACANCY_RESPONSE_1.id() + "/status")
+                        .param("status", "PAUSED")
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("deleteVacancy - should allow ADMIN and redirect to /vacancies")
+    @WithMockUser(username = "admin@candidai.com", roles = "ADMIN")
+    void givenAdminRole_deleteVacancy_shouldDeleteAndRedirect() throws Exception {
+        UUID vacancyId = VACANCY_RESPONSE_1.id();
+
+        mockMvc.perform(post(VACANCIES_URL + "/" + vacancyId + "/delete").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(VACANCIES_URL))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        verify(vacancyService).deleteVacancy(vacancyId);
+    }
+
+    @Test
+    @DisplayName("deleteVacancy - should forbid RECRUITER with 403")
+    @WithMockUser(username = RECRUITER_EMAIL, roles = "RECRUITER")
+    void givenRecruiterRole_deleteVacancy_shouldReturnForbidden() throws Exception {
+        mockMvc.perform(post(VACANCIES_URL + "/" + VACANCY_RESPONSE_1.id() + "/delete").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verify(vacancyService, never()).deleteVacancy(any());
     }
 
     @Test
@@ -454,5 +524,24 @@ class VacancyWebControllerTest {
                 .contains("APPLIED")
                 .contains("Редагувати")
                 .doesNotContain("id=\"btn-apply-" + VACANCY_RESPONSE_1.id() + "\"");
+    }
+
+    @Test
+    @DisplayName("showVacancy - should expose the candidate's own application status on the detail page")
+    @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
+    void givenCandidateWithApplication_showVacancy_shouldExposeAppliedStatus() throws Exception {
+        UUID vacancyId = VACANCY_RESPONSE_1.id();
+        UUID candidateId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        when(vacancyService.getVacancyById(vacancyId)).thenReturn(VACANCY_RESPONSE_1);
+        when(userApi.getUserNotificationProfileByEmail("candidate@candidai.com")).thenReturn(
+                java.util.Optional.of(new ua.edu.ukma.candidai.user.UserNotificationProfile(
+                        candidateId, "Jane Doe", "candidate@candidai.com", null)));
+        when(candidateApplicationLookup.findAppliedVacancyStatusesByCandidateId(candidateId))
+                .thenReturn(java.util.Map.of(vacancyId, "APPLIED"));
+
+        mockMvc.perform(get(VACANCIES_URL + "/" + vacancyId))
+                .andExpect(status().isOk())
+                .andExpect(view().name("vacancies/detail"))
+                .andExpect(model().attribute("appliedStatus", "APPLIED"));
     }
 }

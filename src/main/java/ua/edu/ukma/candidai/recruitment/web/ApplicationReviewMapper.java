@@ -3,6 +3,7 @@ package ua.edu.ukma.candidai.recruitment.web;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
+import ua.edu.ukma.candidai.common.assessment.ScreeningReportView;
 import ua.edu.ukma.candidai.common.config.GlobalMapperConfig;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.model.InterviewDecision;
@@ -25,13 +26,17 @@ interface ApplicationReviewMapper {
     @Mapping(target = "app", source = "app")
     @Mapping(target = "vacancy", source = "vacancy")
     @Mapping(target = "vacancyTitle", expression = "java(resolveVacancyTitle(vacancy))")
+    @Mapping(target = "resumeHref", expression = "java(ApplyWebFacade.resolveResumeHref(app))")
+    @Mapping(target = "screeningReport", source = "screeningReport")
     @Mapping(target = "statuses", expression = "java(allStatuses())")
     @Mapping(target = "decisions", expression = "java(allDecisions())")
     @Mapping(target = "canSubmitFeedback", expression = "java(canSubmitFeedback(app))")
     @Mapping(target = "canScheduleInterview", expression = "java(canScheduleInterview(app))")
+    @Mapping(target = "canRunScreening", expression = "java(canRunScreening(app))")
     ApplicationReviewView toReviewView(
             ApplicationResponse app,
             VacancyDetails vacancy,
+            ScreeningReportView screeningReport,
             List<InterviewFeedbackResponse> feedbacks,
             EvaluationResult evaluation,
             UserNotificationProfile candidateProfile,
@@ -65,6 +70,11 @@ interface ApplicationReviewMapper {
         // Allow scheduling during SCREENING (before transition) as well as active INTERVIEW rounds
         return app != null
                 && (app.status() == ApplicationStatus.SCREENING || app.status() == ApplicationStatus.INTERVIEW);
+    }
+
+    default boolean canRunScreening(ApplicationResponse app) {
+        // AssessmentServiceImpl blocks AI screening on terminal HIRED applications.
+        return app != null && app.status() != ApplicationStatus.HIRED;
     }
 
     @Named("trimToNull")

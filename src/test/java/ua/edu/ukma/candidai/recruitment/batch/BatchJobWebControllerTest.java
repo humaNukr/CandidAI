@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -14,6 +16,7 @@ import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.exception.WebExceptionAdvice;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
@@ -123,5 +126,22 @@ class BatchJobWebControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl(BATCH_URL))
                 .andExpect(flash().attribute("errorMessage", "Job instance already running"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("GET /admin/batch/executions/{id}/download - should return CSV attachment")
+    void givenValidExecution_downloadExport_shouldReturnCsvAttachment() throws Exception {
+        ByteArrayResource csv = new ByteArrayResource("id,name\n1,Jane\n".getBytes());
+        when(batchJobService.loadExportFile(POSITIVE_EXECUTION_ID))
+                .thenReturn(new BatchJobService.ExportFile(csv, "applications-export.csv"));
+
+        mockMvc.perform(get(BATCH_URL + "/executions/" + POSITIVE_EXECUTION_ID + "/download"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv;charset=UTF-8"))
+                .andExpect(header().string(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        containsString("attachment; filename=\"applications-export.csv\"")
+                ));
     }
 }
