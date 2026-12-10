@@ -4,10 +4,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import ua.edu.ukma.candidai.notification.config.NotificationProperties;
 
+import java.io.IOException;
 import java.util.Map;
+import java.util.function.Supplier;
 
 @Component
 @RequiredArgsConstructor
@@ -22,10 +26,10 @@ public class TelegramBotClient {
             return null;
         }
         // Uses short polling (timeout=0) since @Scheduled controls the poll cadence.
-        return restClient.get()
+        return executeRedactingToken(() -> restClient.get()
                 .uri(buildBotUrl("getUpdates?offset=" + offset + "&timeout=0"))
                 .retrieve()
-                .body(String.class);
+                .body(String.class));
     }
 
     public void sendMessage(String chatId, String text, String parseMode) {
@@ -42,12 +46,37 @@ public class TelegramBotClient {
                 "parse_mode", parseMode
         );
 
-        restClient.post()
-                .uri(buildBotUrl("sendMessage"))
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(requestBody)
-                .retrieve()
-                .toBodilessEntity();
+        executeRedactingToken(() -> {
+            restClient.post()
+                    .uri(buildBotUrl("sendMessage"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(requestBody)
+                    .retrieve()
+                    .toBodilessEntity();
+            return null;
+        });
+    }
+
+    private <T> T executeRedactingToken(Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (ResourceAccessException ex) {
+            // Strip the bot token from RestClient error messages before logs or notification records persist them.
+            String sanitizedMessage = redactToken(ex.getMessage());
+            throw ex.getCause() instanceof IOException ioException
+                    ? new ResourceAccessException(sanitizedMessage, ioException)
+                    : new ResourceAccessException(sanitizedMessage);
+        } catch (RestClientException ex) {
+            throw new RestClientException(redactToken(ex.getMessage()), ex.getCause());
+        }
+    }
+
+    private String redactToken(String message) {
+        String token = properties.telegram().botToken();
+        if (message == null || token == null || token.isBlank()) {
+            return message;
+        }
+        return message.replace(token, "<redacted>");
     }
 
     private String buildBotUrl(String path) {

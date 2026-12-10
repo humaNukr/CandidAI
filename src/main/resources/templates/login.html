@@ -28,6 +28,11 @@
             </div>
             <button type="submit" class="btn btn-primary w-100" th:text="#{login.submit}">Увійти</button>
         </form>
+        <div class="text-center mt-3 small text-muted">
+            <span th:text="#{login.noAccount}">Ще не маєте акаунта?</span>
+            <a th:href="@{/register}" class="ms-1 text-decoration-none fw-semibold" id="link-register"
+               th:text="#{login.registerLink}">Зареєструватися як кандидат</a>
+        </div>
     </div>
 </main>
 </body>

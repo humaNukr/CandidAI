@@ -67,4 +67,20 @@ class UserTest {
 
         assertThat(user.isEnabled()).isTrue();
     }
+
+    @Test
+    @DisplayName("effectiveNotificationEmail should fall back to login email when notificationEmail is blank")
+    void givenBlankNotificationEmail_effectiveNotificationEmail_shouldReturnLoginEmail() {
+        User user = sampleUserBuilder().notificationEmail("   ").build();
+
+        assertThat(user.effectiveNotificationEmail()).isEqualTo(DEFAULT_EMAIL);
+    }
+
+    @Test
+    @DisplayName("effectiveNotificationEmail should return custom notificationEmail when configured")
+    void givenCustomNotificationEmail_effectiveNotificationEmail_shouldReturnCustomEmail() {
+        User user = sampleUserBuilder().notificationEmail(CUSTOM_NOTIFICATION_EMAIL).build();
+
+        assertThat(user.effectiveNotificationEmail()).isEqualTo(CUSTOM_NOTIFICATION_EMAIL);
+    }
 }

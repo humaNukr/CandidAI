@@ -38,6 +38,22 @@ class UserMapperTest {
     }
 
     @Test
+    @DisplayName("toNotificationProfile should prefer custom notificationEmail over login email")
+    void givenUserWithNotificationEmail_toNotificationProfile_shouldUseCustomNotificationEmail() {
+        User user = sampleUserBuilder().notificationEmail(CUSTOM_NOTIFICATION_EMAIL).build();
+        UserNotificationProfile expected = new UserNotificationProfile(
+                DEFAULT_USER_ID,
+                DEFAULT_FULL_NAME,
+                CUSTOM_NOTIFICATION_EMAIL,
+                DEFAULT_TELEGRAM_CHAT_ID
+        );
+
+        UserNotificationProfile actual = mapper.toNotificationProfile(user);
+
+        assertThat(actual).usingRecursiveComparison().isEqualTo(expected);
+    }
+
+    @Test
     @DisplayName("updateUserFromRequest should update non-null fields in place")
     void givenFullUpdateRequest_updateUserFromRequest_shouldUpdateAllSpecifiedFields() {
         User user = sampleUser();

@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.notification.email;
 
+import jakarta.mail.Address;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,13 +11,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import ua.edu.ukma.candidai.notification.config.NotificationProperties;
 
 import java.nio.charset.StandardCharsets;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -80,5 +85,23 @@ class SmtpEmailTransportTest {
         disabledTransport.sendEmail(DEFAULT_EMAIL, DEFAULT_SUBJECT, DEFAULT_HTML_CONTENT);
 
         verifyNoInteractions(mailSender);
+    }
+
+    @Test
+    @DisplayName("sendEmail should set From header to configured SMTP username when JavaMailSenderImpl has username")
+    void givenConfiguredUsername_sendEmail_shouldSetFromAddress() throws Exception {
+        JavaMailSenderImpl realSender = spy(new JavaMailSenderImpl());
+        realSender.setUsername(DEFAULT_EMAIL);
+        MimeMessage mimeMessage = sampleMimeMessage();
+        when(realSender.createMimeMessage()).thenReturn(mimeMessage);
+        doNothing().when(realSender).send(mimeMessage);
+        SmtpEmailTransport configuredTransport = new SmtpEmailTransport(realSender, sampleNotificationProperties());
+
+        configuredTransport.sendEmail("recipient@example.com", DEFAULT_SUBJECT, DEFAULT_HTML_CONTENT);
+
+        assertThat(mimeMessage.getFrom())
+                .extracting(Address::toString)
+                .containsExactly(DEFAULT_EMAIL);
+        verify(realSender).send(mimeMessage);
     }
 }

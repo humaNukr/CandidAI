@@ -22,3 +22,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/changeset/V20261209_170000_add_batch_job_instance_seq.sql
+
+  - include:
+      file: db/changelog/changeset/V20261210_120000_add_user_notification_email.sql

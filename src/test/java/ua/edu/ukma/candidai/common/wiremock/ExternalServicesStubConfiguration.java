@@ -46,6 +46,7 @@ public class ExternalServicesStubConfiguration {
             registry.add("notification.telegram.api-url", wireMockServer::baseUrl);
             registry.add("notification.telegram.bot-token", () -> TELEGRAM_BOT_TOKEN);
             registry.add("notification.telegram.enabled", () -> "true");
+            registry.add("notification.mail.enabled", () -> "false");
         };
     }
 

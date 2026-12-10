@@ -3,9 +3,12 @@ package ua.edu.ukma.candidai.common.security;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import ua.edu.ukma.candidai.common.annotation.IntegrationTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -181,5 +184,39 @@ class WebSecurityTest {
         mockMvc.perform(get("/vacancies/550e8400-e29b-41d4-a716-446655440000/applications")
                         .with(user("techlead@candidai.com").roles("TECH_LEAD")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /profile without authentication redirects to /login")
+    void getProfile_whenAnonymous_shouldRedirectToLogin() throws Exception {
+        mockMvc.perform(get("/profile"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(LOGIN_PATH));
+    }
+
+    @Test
+    @DisplayName("Candidate self-registration logs in session and redirects to pre-login apply URL")
+    void registerCandidate_withSavedApplyRequest_shouldAutoLoginAndRedirectBack() throws Exception {
+        MvcResult unauthenticatedResult = mockMvc.perform(get("/vacancies/550e8400-e29b-41d4-a716-446655440000/apply"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(LOGIN_PATH))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) unauthenticatedResult.getRequest().getSession(false);
+
+        MvcResult registerResult = mockMvc.perform(post("/register")
+                        .session(session)
+                        .with(csrf())
+                        .param("fullName", "New Candidate")
+                        .param("email", "self.candidate@example.com")
+                        .param("password", "CandidatePass123!")
+                        .param("confirmPassword", "CandidatePass123!"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        assertThat(registerResult.getResponse().getRedirectedUrl())
+                .isEqualTo("http://localhost/vacancies/550e8400-e29b-41d4-a716-446655440000/apply?continue");
+        MockHttpSession authenticatedSession = (MockHttpSession) registerResult.getRequest().getSession(false);
+        mockMvc.perform(get("/profile").session(authenticatedSession))
+                .andExpect(status().isOk());
     }
 }

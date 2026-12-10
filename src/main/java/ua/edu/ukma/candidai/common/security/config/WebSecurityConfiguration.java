@@ -33,6 +33,7 @@ public class WebSecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/login",
+                                "/register",
                                 "/css/**",
                                 "/webjars/**",
                                 "/favicon.ico",

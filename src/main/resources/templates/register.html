@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{register.title})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container narrow">
+    <h1 class="h3 mb-3 text-center" th:text="#{register.heading}">Реєстрація кандидата</h1>
+
+    <div class="card p-4 shadow-sm border-0">
+        <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
+            <div class="mb-3">
+                <label for="fullName" class="form-label" th:text="#{register.fullName}">Повне ім’я</label>
+                <input type="text" id="fullName" th:field="*{fullName}" class="form-control"
+                       th:classappend="${#fields.hasErrors('fullName')} ? 'is-invalid'"
+                       th:placeholder="#{register.fullName.placeholder}" required autofocus/>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+            </div>
+
+            <div class="mb-3">
+                <label for="email" class="form-label" th:text="#{register.email}">Електронна пошта (логін)</label>
+                <input type="email" id="email" th:field="*{email}" class="form-control"
+                       th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'"
+                       th:placeholder="#{login.username.placeholder}" required/>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+            </div>
+
+            <div class="mb-3">
+                <label for="password" class="form-label" th:text="#{register.password}">Пароль</label>
+                <input type="password" id="password" th:field="*{password}" class="form-control"
+                       th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"
+                       autocomplete="new-password" th:placeholder="#{register.password.placeholder}" required/>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+            </div>
+
+            <div class="mb-4">
+                <label for="confirmPassword" class="form-label" th:text="#{register.confirmPassword}">Підтвердження пароля</label>
+                <input type="password" id="confirmPassword" th:field="*{confirmPassword}" class="form-control"
+                       th:classappend="${#fields.hasErrors('confirmPassword')} ? 'is-invalid'"
+                       autocomplete="new-password" th:placeholder="#{login.password.placeholder}" required/>
+                <div class="invalid-feedback" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100" id="btn-register-submit" th:text="#{register.submit}">Зареєструватися</button>
+        </form>
+
+        <div class="text-center mt-3 small text-muted">
+            <span th:text="#{register.hasAccount}">Вже маєте акаунт?</span>
+            <a th:href="@{/login}" class="ms-1 text-decoration-none fw-semibold" th:text="#{nav.login}">Увійти</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

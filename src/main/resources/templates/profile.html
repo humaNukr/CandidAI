@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{profile.title})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container pb-5">
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${successMessage}">Зміни збережено</span>
+    </div>
+
+    <div class="mb-4">
+        <h2 class="fw-bold mb-1" th:text="#{profile.heading}">Профіль та сповіщення</h2>
+        <p class="text-muted mb-0" th:text="#{profile.subtitle}">Налаштування пошти для листів і підключення Telegram-бота</p>
+    </div>
+
+    <div class="row g-4">
+        <!-- Email settings card -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4 d-flex flex-column">
+                    <h5 class="card-title fw-bold mb-3" th:text="#{profile.emailCard.title}">Електронна пошта для сповіщень</h5>
+                    <div class="small text-muted mb-3">
+                        <div><span th:text="#{profile.fullName}">Ім’я:</span> <strong th:text="${profile.fullName}">User</strong></div>
+                        <div><span th:text="#{profile.loginEmail}">Логін:</span> <strong th:text="${profile.loginEmail}">user@candidai.com</strong></div>
+                        <div>
+                            <span th:text="#{profile.effectiveEmail}">Поточна адреса доставки листів:</span>
+                            <span class="badge bg-primary-subtle text-primary-emphasis border ms-1"
+                                  th:text="${profile.effectiveNotificationEmail}">user@candidai.com</span>
+                        </div>
+                    </div>
+
+                    <form th:action="@{/profile/notification-email}" th:object="${emailForm}" method="post" novalidate class="mt-auto">
+                        <div class="mb-3">
+                            <label for="notificationEmail" class="form-label" th:text="#{profile.notificationEmail.label}">
+                                Окрема пошта для сповіщень (необов’язково)
+                            </label>
+                            <input type="email" id="notificationEmail" th:field="*{notificationEmail}" class="form-control"
+                                   th:classappend="${#fields.hasErrors('notificationEmail')} ? 'is-invalid'"
+                                   th:placeholder="#{profile.notificationEmail.placeholder}"/>
+                            <div class="form-text" th:text="#{profile.notificationEmail.hint}">
+                                Залиште порожнім, щоб отримувати листи на адресу логіну.
+                            </div>
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('notificationEmail')}"
+                                 th:errors="*{notificationEmail}"></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="btn-save-notification-email"
+                                th:text="#{profile.notificationEmail.save}">Зберегти пошту</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Telegram linking card -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="card-title fw-bold mb-0" th:text="#{profile.telegramCard.title}">Telegram-сповіщення</h5>
+                        <span th:if="${profile.telegramChatId != null}" class="badge bg-success"
+                              th:text="#{profile.telegram.connected}">Підключено</span>
+                        <span th:if="${profile.telegramChatId == null}" class="badge bg-secondary"
+                              th:text="#{profile.telegram.notConnected}">Не підключено</span>
+                    </div>
+
+                    <div th:if="${!telegramEnabled}" class="alert alert-warning small py-2 mb-3"
+                         th:text="#{profile.telegram.disabledHint}">
+                        Надсилання в Telegram зараз вимкнено в конфігурації сервера (TELEGRAM_ENABLED=false).
+                    </div>
+
+                    <div th:if="${profile.telegramChatId != null}" class="mt-auto">
+                        <p class="text-muted small mb-3">
+                            <span th:text="#{profile.telegram.chatIdLabel}">Прив’язаний Chat ID:</span>
+                            <code th:text="${profile.telegramChatId}">123456789</code>
+                        </p>
+                        <form th:action="@{/profile/telegram/unlink}" method="post" class="m-0">
+                            <button type="submit" class="btn btn-outline-danger" id="btn-unlink-telegram"
+                                    th:text="#{profile.telegram.unlink}">Відключити Telegram</button>
+                        </form>
+                    </div>
+
+                    <div th:if="${profile.telegramChatId == null}" class="mt-auto">
+                        <p class="small text-muted mb-3" th:text="#{profile.telegram.instructions(${botUsername})}">
+                            Натисніть кнопку нижче, відкрийте бота @candidaibot та натисніть Start, а потім оновіть сторінку.
+                        </p>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <a th:href="${telegramDeepLink}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="btn btn-success"
+                               id="btn-connect-telegram"
+                               th:text="#{profile.telegram.connect}">Підключити Telegram</a>
+                            <a th:href="@{/profile}"
+                               class="btn btn-outline-secondary"
+                               id="btn-refresh-profile"
+                               th:text="#{profile.telegram.refresh}">Оновити статус</a>
+                        </div>
+                        <div class="small text-muted">
+                            <span th:text="#{profile.telegram.fallbackCommand}">Або надішліть боту вручну:</span>
+                            <code th:text="'/start ' + ${profile.userId}">/start uuid</code>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

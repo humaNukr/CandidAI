@@ -176,4 +176,49 @@ class UserServiceImplTest {
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage(expectedUserNotFoundMessage(NON_EXISTENT_USER_ID));
     }
+
+    @Test
+    @DisplayName("registerCandidate should normalize email, force CANDIDATE role, encode password, and save")
+    void givenValidCandidateData_registerCandidate_shouldForceCandidateRoleAndSave() {
+        User expectedSaved = sampleUserBuilder().role(UserRole.CANDIDATE).telegramChatId(null).build();
+        UserResponse expectedResponse = sampleUserResponse(DEFAULT_USER_ID, DEFAULT_EMAIL, UserRole.CANDIDATE);
+        when(userRepository.existsByEmailIgnoreCase(DEFAULT_EMAIL)).thenReturn(false);
+        when(passwordEncoder.encode(DEFAULT_PASSWORD)).thenReturn(DEFAULT_PASSWORD_HASH);
+        when(commonGenerator.uuid()).thenReturn(DEFAULT_USER_ID);
+        when(commonGenerator.now()).thenReturn(DEFAULT_NOW);
+        when(userRepository.save(any(User.class))).thenReturn(expectedSaved);
+        when(userMapper.toResponse(expectedSaved)).thenReturn(expectedResponse);
+
+        UserResponse actual = userService.registerCandidate("  " + DEFAULT_FULL_NAME + "  ",
+                "  JOHN.DOE@EXAMPLE.COM  ", DEFAULT_PASSWORD);
+
+        assertThat(actual).usingRecursiveComparison().isEqualTo(expectedResponse);
+        verify(userRepository).save(argThat(saved -> saved.getRole() == UserRole.CANDIDATE
+                && DEFAULT_EMAIL.equals(saved.getEmail())
+                && DEFAULT_FULL_NAME.equals(saved.getFullName())));
+    }
+
+    @Test
+    @DisplayName("updateNotificationEmail should set trimmed email or clear override when blank")
+    void givenBlankNotificationEmail_updateNotificationEmail_shouldClearOverride() {
+        User user = sampleUserBuilder().notificationEmail(CUSTOM_NOTIFICATION_EMAIL).build();
+        when(userRepository.findByEmailIgnoreCase(DEFAULT_EMAIL)).thenReturn(Optional.of(user));
+
+        userService.updateNotificationEmail(DEFAULT_EMAIL, "   ");
+
+        assertThat(user.getNotificationEmail()).isNull();
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    @DisplayName("unlinkTelegram should clear telegramChatId and save user")
+    void givenLinkedUser_unlinkTelegram_shouldClearChatIdAndSave() {
+        User user = sampleUser();
+        when(userRepository.findByEmailIgnoreCase(DEFAULT_EMAIL)).thenReturn(Optional.of(user));
+
+        userService.unlinkTelegram(DEFAULT_EMAIL);
+
+        assertThat(user.getTelegramChatId()).isNull();
+        verify(userRepository).save(user);
+    }
 }

@@ -119,7 +119,7 @@
                     </td>
                     <td class="text-end">
                         <div class="d-flex justify-content-end gap-1">
-                            <th:block sec:authorize="hasRole('CANDIDATE')">
+                            <th:block sec:authorize="isAnonymous() or hasRole('CANDIDATE')">
                                 <a th:if="${appliedVacancies != null and appliedVacancies.containsKey(vac.id)}"
                                    th:href="@{/vacancies/{id}/apply(id=${vac.id})}"
                                    class="btn btn-sm btn-outline-primary"

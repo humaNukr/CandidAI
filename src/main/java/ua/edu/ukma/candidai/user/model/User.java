@@ -46,6 +46,9 @@ public class User implements UserDetails, AuditPrincipal {
     @Column(name = "email", nullable = false, unique = true, length = 120)
     private String email;
 
+    @Column(name = "notification_email", length = 150)
+    private String notificationEmail;
+
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
@@ -76,6 +79,15 @@ public class User implements UserDetails, AuditPrincipal {
     public String getUsername() {
         // Email serves as the unique login principal across the application.
         return email;
+    }
+
+    /**
+     * Resolves the notification delivery address, falling back to the login email when no override is set.
+     */
+    public String effectiveNotificationEmail() {
+        return notificationEmail != null && !notificationEmail.isBlank()
+                ? notificationEmail.trim()
+                : email;
     }
 
     @Override
