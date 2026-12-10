@@ -8,12 +8,19 @@ import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import ua.edu.ukma.candidai.common.audit.annotation.AuditAction;
 import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.util.CommonGenerator;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
+
+import java.net.MalformedURLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +33,9 @@ public class BatchJobService {
     private final JobRepository jobRepository;
     private final Job applicationExportJob;
     private final CommonGenerator commonGenerator;
+
+    @Value("${candidai.batch.export.dir:./build/batch-exports}")
+    private String exportDir = "./build/batch-exports";
 
     @AuditAction(action = "LAUNCH_BATCH_EXPORT", description = "Launch application report export batch job")
     public BatchJobExecutionResponse launchApplicationExport(ApplicationStatus status) {
@@ -50,6 +60,34 @@ public class BatchJobService {
         return BatchJobExecutionResponse.from(execution);
     }
 
+    public ExportFile loadExportFile(Long executionId) {
+        BatchJobExecutionResponse execution = getExecution(executionId);
+        String outputFile = execution.outputFile();
+        if (outputFile == null || outputFile.isBlank()) {
+            throw new ResourceNotFoundException("Export file not found for execution: " + executionId);
+        }
+        Path baseDir = Path.of(exportDir).toAbsolutePath().normalize();
+        Path targetPath = baseDir.resolve(outputFile).normalize();
+        // Reject path traversal even if job parameters in the repository were tampered with.
+        if (!targetPath.startsWith(baseDir)) {
+            throw new SecurityException("Access denied: invalid export file path");
+        }
+        try {
+            Resource resource = new UrlResource(targetPath.toUri());
+            if (!Files.isRegularFile(targetPath) || !resource.isReadable()) {
+                throw new ResourceNotFoundException("Export file not found on disk: " + outputFile);
+            }
+            return new ExportFile(resource, targetPath.getFileName().toString());
+        } catch (MalformedURLException ex) {
+            throw new ResourceNotFoundException("Export file not found: " + outputFile, ex);
+        }
+    }
+
+    // Package-private hook for unit tests overriding export directory without Spring context.
+    void setExportDir(String exportDir) {
+        this.exportDir = exportDir;
+    }
+
     private BatchJobExecutionResponse startExportJob(ApplicationStatus status, String filePrefix) {
         // Include unique requestedAt timestamp so Spring Batch creates a new JobInstance per launch
         long requestedAt = commonGenerator.now().toEpochMilli();
@@ -71,5 +109,8 @@ public class BatchJobService {
             // Translate checked Spring Batch exceptions into IllegalStateException for uniform MVC/API handling
             throw new IllegalStateException("Failed to launch application export job: " + ex.getMessage(), ex);
         }
+    }
+
+    public record ExportFile(Resource resource, String fileName) {
     }
 }

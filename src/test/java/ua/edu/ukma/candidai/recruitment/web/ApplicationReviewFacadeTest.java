@@ -4,11 +4,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.MessageSource;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.MediaType;
+import ua.edu.ukma.candidai.common.assessment.ApplicationScreeningLookup;
+import ua.edu.ukma.candidai.common.assessment.ScreeningReportView;
+import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
+import ua.edu.ukma.candidai.common.storage.FileStorageService;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.response.ApplicationResponse;
 import ua.edu.ukma.candidai.recruitment.dto.response.InterviewFeedbackResponse;
@@ -49,14 +54,44 @@ class ApplicationReviewFacadeTest {
     @Mock
     private MessageSource messageSource;
 
-    @InjectMocks
+    @Mock
+    private FileStorageService fileStorageService;
+
+    @Mock
+    private ApplicationScreeningLookup screeningLookup;
+
     private ApplicationReviewFacade reviewFacade;
 
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        reviewFacade = new ApplicationReviewFacade(
+                applicationService,
+                vacancyApi,
+                userApi,
+                reviewMapper,
+                messageSource,
+                fileStorageService,
+                Optional.of(screeningLookup)
+        );
+    }
+
     @Test
-    @DisplayName("loadReviewView should aggregate application, vacancy, candidate, evaluation, and forms")
+    @DisplayName("loadReviewView should aggregate application, vacancy, screening, candidate, evaluation, and forms")
     void givenInterviewApplication_loadReviewView_shouldAssembleReviewView() {
         ApplicationResponse app = anApplicationResponse(ApplicationStatus.INTERVIEW, 88, "Strong Java skills");
         VacancyDetails vacancy = aVacancyDetails();
+        ScreeningReportView screeningReport = new ScreeningReportView(
+                DEFAULT_APPLICATION_ID,
+                "COMPLETED",
+                88,
+                true,
+                "Strong Java skills",
+                List.of("Java 25"),
+                List.of("Limited K8s"),
+                List.of("Describe Spring Modulith boundaries"),
+                null,
+                DEFAULT_NOW
+        );
         List<InterviewFeedbackResponse> feedbacks = List.of(aFeedbackResponse());
         EvaluationResult evaluation = anEvaluationResult();
         UserNotificationProfile candidateProfile = aCandidateProfile();
@@ -64,6 +99,7 @@ class ApplicationReviewFacadeTest {
         ApplicationReviewView expected = anApplicationReviewView(
                 app,
                 vacancy,
+                screeningReport,
                 feedbacks,
                 evaluation,
                 candidateProfile,
@@ -74,6 +110,7 @@ class ApplicationReviewFacadeTest {
 
         when(applicationService.getById(DEFAULT_APPLICATION_ID)).thenReturn(app);
         when(vacancyApi.getVacancyDetails(DEFAULT_VACANCY_ID)).thenReturn(vacancy);
+        when(screeningLookup.findLatestScreening(DEFAULT_APPLICATION_ID)).thenReturn(Optional.of(screeningReport));
         when(applicationService.getFeedbacks(DEFAULT_APPLICATION_ID)).thenReturn(feedbacks);
         when(applicationService.evaluateCandidate(DEFAULT_APPLICATION_ID)).thenReturn(evaluation);
         when(userApi.getUserNotificationProfile(DEFAULT_CANDIDATE_ID)).thenReturn(Optional.of(candidateProfile));
@@ -92,6 +129,7 @@ class ApplicationReviewFacadeTest {
         ApplicationReviewView expected = anApplicationReviewView(
                 app,
                 null,
+                null,
                 List.of(),
                 evaluation,
                 null,
@@ -102,6 +140,7 @@ class ApplicationReviewFacadeTest {
 
         when(applicationService.getById(DEFAULT_APPLICATION_ID)).thenReturn(app);
         when(vacancyApi.getVacancyDetails(DEFAULT_VACANCY_ID)).thenReturn(null);
+        when(screeningLookup.findLatestScreening(DEFAULT_APPLICATION_ID)).thenReturn(Optional.empty());
         when(applicationService.getFeedbacks(DEFAULT_APPLICATION_ID)).thenReturn(List.of());
         when(applicationService.evaluateCandidate(DEFAULT_APPLICATION_ID)).thenReturn(evaluation);
         when(userApi.getUserNotificationProfile(DEFAULT_CANDIDATE_ID)).thenReturn(Optional.empty());
@@ -109,6 +148,34 @@ class ApplicationReviewFacadeTest {
         ApplicationReviewView actual = reviewFacade.loadReviewView(DEFAULT_APPLICATION_ID, null);
 
         assertThat(actual).usingRecursiveComparison().isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("loadResume should load stored file from FileStorageService with resolved media type")
+    void givenApplicationWithStoredResume_loadResume_shouldReturnResourceAndMediaType() {
+        ApplicationResponse app = anApplicationResponse(ApplicationStatus.SCREENING, 80, "Good");
+        ByteArrayResource resource = new ByteArrayResource("pdf-bytes".getBytes());
+        when(applicationService.getById(DEFAULT_APPLICATION_ID)).thenReturn(app);
+        when(fileStorageService.loadFileAsResource("john_doe.pdf")).thenReturn(resource);
+
+        ApplicationReviewFacade.ResumeDownload actual = reviewFacade.loadResume(DEFAULT_APPLICATION_ID);
+
+        assertThat(actual.resource()).isSameAs(resource);
+        assertThat(actual.mediaType()).isEqualTo(MediaType.APPLICATION_PDF);
+        assertThat(actual.fileName()).isEqualTo("john_doe.pdf");
+    }
+
+    @Test
+    @DisplayName("loadResume should throw ResourceNotFoundException when resumeUrl is missing")
+    void givenMissingResumeUrl_loadResume_shouldThrowResourceNotFound() {
+        ApplicationResponse app = new ApplicationResponse(
+                DEFAULT_APPLICATION_ID, DEFAULT_VACANCY_ID, DEFAULT_CANDIDATE_ID, DEFAULT_CANDIDATE_NAME,
+                DEFAULT_EMAIL, DEFAULT_PHONE, null, ApplicationStatus.APPLIED, null, null, DEFAULT_NOW, DEFAULT_NOW
+        );
+        when(applicationService.getById(DEFAULT_APPLICATION_ID)).thenReturn(app);
+
+        assertThatThrownBy(() -> reviewFacade.loadResume(DEFAULT_APPLICATION_ID))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
@@ -158,5 +225,24 @@ class ApplicationReviewFacadeTest {
         );
 
         assertThat(actual).isEqualTo("Application status updated successfully!");
+    }
+
+    @Test
+    @DisplayName("loadResume should resolve the DOCX media type for .docx resumes")
+    void givenDocxResume_loadResume_shouldReturnDocxMediaType() {
+        ApplicationResponse app = new ApplicationResponse(
+                DEFAULT_APPLICATION_ID, DEFAULT_VACANCY_ID, DEFAULT_CANDIDATE_ID, DEFAULT_CANDIDATE_NAME,
+                DEFAULT_EMAIL, DEFAULT_PHONE, "https://storage.candidai.ukma.edu.ua/resumes/cv.docx",
+                ApplicationStatus.APPLIED, null, null, DEFAULT_NOW, DEFAULT_NOW
+        );
+        ByteArrayResource resource = new ByteArrayResource("docx-bytes".getBytes());
+        when(applicationService.getById(DEFAULT_APPLICATION_ID)).thenReturn(app);
+        when(fileStorageService.loadFileAsResource("cv.docx")).thenReturn(resource);
+
+        ApplicationReviewFacade.ResumeDownload actual = reviewFacade.loadResume(DEFAULT_APPLICATION_ID);
+
+        assertThat(actual.mediaType().toString())
+                .isEqualTo("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        assertThat(actual.fileName()).isEqualTo("cv.docx");
     }
 }

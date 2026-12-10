@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -34,14 +35,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -61,7 +62,8 @@ class ApplicationWebControllerTest {
     private static final UUID CANDIDATE_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final String APPLY_URL = "/vacancies/" + VACANCY_ID + "/apply";
     private static final String APPLICATIONS_URL = "/vacancies/" + VACANCY_ID + "/applications";
-    private static final String RESUME_URL = "https://storage.candidai.com/resume.pdf";
+    private static final String STORED_FILE_NAME = "uuid_resume.pdf";
+    private static final String RESUME_URL = ApplyWebFacade.STORAGE_URL_PREFIX + STORED_FILE_NAME;
 
     @Autowired
     private MockMvc mockMvc;
@@ -112,10 +114,31 @@ class ApplicationWebControllerTest {
                 new VacancyDetails(VACANCY_ID, "Java Developer", "Description", List.of(), List.of(), "Senior")
         );
 
-        mockMvc.perform(postApplyForm("", "not-an-email", null, "not-a-url"))
+        mockMvc.perform(postApplyForm("", "not-an-email", null, null))
                 .andExpect(status().isOk())
                 .andExpect(view().name("applications/apply-form"))
-                .andExpect(model().hasErrors());
+                .andExpect(model().hasErrors())
+                .andExpect(model().attributeHasFieldErrors("form", "candidateName", "email", "resumeFile"));
+    }
+
+    @Test
+    @DisplayName("submitApplication - should return localized validation error when resume extension is unsupported")
+    @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
+    void givenInvalidFileType_submitApplication_shouldReturnLocalizedError() throws Exception {
+        when(vacancyApi.getVacancyDetails(VACANCY_ID)).thenReturn(
+                new VacancyDetails(VACANCY_ID, "Java Developer", "Description", List.of(), List.of(), "Senior")
+        );
+        MockMultipartFile txtFile = new MockMultipartFile("resumeFile", "cv.txt", "text/plain", "hello".getBytes());
+
+        MvcResult result = mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", txtFile)
+                        .cookie(new Cookie("lang", "uk")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("applications/apply-form"))
+                .andExpect(model().attributeHasFieldErrors("form", "resumeFile"))
+                .andReturn();
+
+        assertThat(result.getResponse().getContentAsString())
+                .contains("Підтримуються лише файли резюме у форматі PDF або DOCX");
     }
 
     @Test
@@ -125,6 +148,7 @@ class ApplicationWebControllerTest {
         when(userApi.getUserNotificationProfileByEmail("candidate@candidai.com")).thenReturn(
                 Optional.of(new UserNotificationProfile(CANDIDATE_ID, "Jane Doe", "candidate@candidai.com", null))
         );
+        when(fileStorageService.storeFile(any())).thenReturn(STORED_FILE_NAME);
         when(applicationService.apply(any(ApplyForVacancyRequest.class))).thenReturn(
                 new ApplicationResponse(
                         UUID.randomUUID(), VACANCY_ID, CANDIDATE_ID, "Jane Doe",
@@ -133,7 +157,7 @@ class ApplicationWebControllerTest {
                 )
         );
 
-        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", RESUME_URL))
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", pdfResumeFile()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/vacancies"))
                 .andExpect(flash().attributeExists("successMessage"));
@@ -162,6 +186,7 @@ class ApplicationWebControllerTest {
         when(userApi.getUserNotificationProfileByEmail("candidate@candidai.com")).thenReturn(
                 Optional.of(new UserNotificationProfile(CANDIDATE_ID, "Jane Doe", "candidate@candidai.com", null))
         );
+        when(fileStorageService.storeFile(any())).thenReturn(STORED_FILE_NAME);
         when(applicationService.apply(any(ApplyForVacancyRequest.class))).thenReturn(
                 new ApplicationResponse(
                         UUID.randomUUID(), VACANCY_ID, CANDIDATE_ID, "Jane Doe",
@@ -170,7 +195,7 @@ class ApplicationWebControllerTest {
                 )
         );
 
-        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", phone, RESUME_URL))
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", phone, pdfResumeFile()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/vacancies"))
                 .andExpect(flash().attributeExists("successMessage"));
@@ -190,7 +215,7 @@ class ApplicationWebControllerTest {
                 new VacancyDetails(VACANCY_ID, "Java Developer", "Description", List.of(), List.of(), "Senior")
         );
 
-        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", invalidPhone, RESUME_URL))
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", invalidPhone, pdfResumeFile()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("applications/apply-form"))
                 .andExpect(model().attributeHasFieldErrors("form", "phone"));
@@ -203,10 +228,11 @@ class ApplicationWebControllerTest {
         when(userApi.getUserNotificationProfileByEmail("candidate@candidai.com")).thenReturn(
                 Optional.of(new UserNotificationProfile(CANDIDATE_ID, "Jane Doe", "candidate@candidai.com", null))
         );
+        when(fileStorageService.storeFile(any())).thenReturn(STORED_FILE_NAME);
         when(applicationService.apply(any(ApplyForVacancyRequest.class)))
                 .thenThrow(new DuplicateResourceException("Candidate already applied to this vacancy"));
 
-        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", RESUME_URL)
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", pdfResumeFile())
                         .cookie(new Cookie("lang", "uk")))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/vacancies"))
@@ -237,8 +263,9 @@ class ApplicationWebControllerTest {
                 .andExpect(model().attribute("isEdit", true))
                 .andExpect(model().attribute("canEdit", true))
                 .andExpect(model().attribute("applicationStatus", "APPLIED"))
+                .andExpect(model().attribute("existingResumeName", STORED_FILE_NAME))
                 .andExpect(model().attribute("form", new ApplyForm(
-                        "Jane Doe", "candidate@candidai.com", "+380501234567", RESUME_URL
+                        "Jane Doe", "candidate@candidai.com", "+380501234567"
                 )))
                 .andReturn();
 
@@ -246,7 +273,9 @@ class ApplicationWebControllerTest {
         assertThat(html)
                 .contains("Редагування заявки на вакансію")
                 .contains("Поточний статус заявки: APPLIED")
-                .contains("Оновити заявку");
+                .contains(STORED_FILE_NAME)
+                .contains("Оновити заявку")
+                .doesNotContain("id=\"resumeUrl\"");
     }
 
     @Test
@@ -284,9 +313,9 @@ class ApplicationWebControllerTest {
     }
 
     @Test
-    @DisplayName("submitApplication - should call updateApplication and redirect with success when already applied")
+    @DisplayName("submitApplication - should preserve existing resume when editing without uploading a new file")
     @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
-    void givenExistingApplication_submitApplication_shouldCallUpdateApplicationAndRedirect() throws Exception {
+    void givenExistingApplicationWithoutNewFile_submitApplication_shouldPreserveResumeAndUpdate() throws Exception {
         when(userApi.getUserNotificationProfileByEmail("candidate@candidai.com")).thenReturn(
                 Optional.of(new UserNotificationProfile(CANDIDATE_ID, "Jane Doe", "candidate@candidai.com", null))
         );
@@ -304,7 +333,7 @@ class ApplicationWebControllerTest {
                         ApplicationStatus.APPLIED, null, null, Instant.now(), Instant.now()
                 ));
 
-        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380509999999", RESUME_URL)
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380509999999", null)
                         .cookie(new Cookie("lang", "uk")))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/vacancies"))
@@ -319,6 +348,7 @@ class ApplicationWebControllerTest {
                 RESUME_URL
         ));
         verify(applicationService, never()).apply(any());
+        verify(fileStorageService, never()).storeFile(any());
     }
 
     @Test
@@ -336,7 +366,7 @@ class ApplicationWebControllerTest {
                 ))
         );
 
-        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380509999999", RESUME_URL)
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380509999999", null)
                         .cookie(new Cookie("lang", "uk")))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/vacancies"))
@@ -368,7 +398,7 @@ class ApplicationWebControllerTest {
                 ))
         );
 
-        mockMvc.perform(postApplyForm("", "not-an-email", null, "not-a-url"))
+        mockMvc.perform(postApplyForm("", "not-an-email", null, null))
                 .andExpect(status().isOk())
                 .andExpect(view().name("applications/apply-form"))
                 .andExpect(model().hasErrors())
@@ -377,13 +407,20 @@ class ApplicationWebControllerTest {
                 .andExpect(model().attribute("applicationStatus", "APPLIED"));
     }
 
-    private static MockHttpServletRequestBuilder postApplyForm(
-            String name, String email, String phone, String resumeUrl) {
-        MockHttpServletRequestBuilder builder = post(APPLY_URL).with(csrf());
+    private static MockMultipartFile pdfResumeFile() {
+        return new MockMultipartFile("resumeFile", "resume.pdf", "application/pdf", "%PDF-1.4".getBytes());
+    }
+
+    private static MockMultipartHttpServletRequestBuilder postApplyForm(
+            String name, String email, String phone, MockMultipartFile resumeFile) {
+        var builder = multipart(APPLY_URL);
+        if (resumeFile != null) {
+            builder.file(resumeFile);
+        }
+        builder.with(csrf());
         if (name != null) builder.param("candidateName", name);
         if (email != null) builder.param("email", email);
         if (phone != null) builder.param("phone", phone);
-        if (resumeUrl != null) builder.param("resumeUrl", resumeUrl);
         return builder;
     }
 
@@ -481,7 +518,7 @@ class ApplicationWebControllerTest {
                 .contains("placeholder=\"John Doe\"")
                 .contains("placeholder=\"candidate@example.com\"")
                 .contains("placeholder=\"+1 555 123-4567\"")
-                .contains("placeholder=\"https://storage.candidai.com/resumes/my_resume.pdf\"");
+                .contains("Upload a PDF or DOCX resume (up to 10 MB).");
     }
 
     @Test
@@ -508,7 +545,41 @@ class ApplicationWebControllerTest {
                 .contains("placeholder=\"Іван Петренко\"")
                 .contains("placeholder=\"candidate@example.com\"")
                 .contains("placeholder=\"+380 50 123 45 67\"")
-                .contains("placeholder=\"https://storage.candidai.com/resumes/my_resume.pdf\"");
+                .contains("Завантажте резюме у форматі PDF або DOCX (до 10 МБ).");
+    }
+
+    @Test
+    @DisplayName("submitApplication - should re-render the form with an error when the candidate profile is missing")
+    @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
+    void givenMissingCandidateProfile_submitApplication_shouldRenderFormWithGlobalError() throws Exception {
+        when(vacancyApi.getVacancyDetails(VACANCY_ID)).thenReturn(
+                new VacancyDetails(VACANCY_ID, "Java Developer", "Description", List.of(), List.of(), "Senior")
+        );
+        when(userApi.getUserNotificationProfileByEmail("candidate@candidai.com")).thenReturn(Optional.empty());
+
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", pdfResumeFile()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("applications/apply-form"))
+                .andExpect(model().attributeHasErrors("form"));
+
+        verify(applicationService, never()).apply(any(ApplyForVacancyRequest.class));
+    }
+
+    @Test
+    @DisplayName("submitApplication - should reject resume files larger than 10 MB with a field error")
+    @WithMockUser(username = "candidate@candidai.com", roles = "CANDIDATE")
+    void givenOversizedResume_submitApplication_shouldReturnFieldError() throws Exception {
+        when(vacancyApi.getVacancyDetails(VACANCY_ID)).thenReturn(
+                new VacancyDetails(VACANCY_ID, "Java Developer", "Description", List.of(), List.of(), "Senior")
+        );
+        MockMultipartFile bigPdf = new MockMultipartFile("resumeFile", "big.pdf", "application/pdf",
+                new byte[(int) ApplyWebFacade.MAX_RESUME_SIZE_BYTES + 1]);
+
+        mockMvc.perform(postApplyForm("Jane Doe", "candidate@candidai.com", "+380501234567", bigPdf))
+                .andExpect(status().isOk())
+                .andExpect(view().name("applications/apply-form"))
+                .andExpect(model().attributeHasFieldErrors("form", "resumeFile"));
+
+        verify(fileStorageService, never()).storeFile(any());
     }
 }
-

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{user.edit.title})}">
+    <title>Редагування користувача - CandidAI</title>
+</head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container mb-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header fw-semibold" th:text="#{user.edit.heading}">Редагування користувача</div>
+                <div class="card-body">
+                    <dl class="row small mb-4">
+                        <dt class="col-sm-4 text-muted" th:text="#{user.th.email}">Email</dt>
+                        <dd class="col-sm-8 fw-semibold" th:text="${user.email()}">user@example.com</dd>
+
+                        <dt class="col-sm-4 text-muted" th:text="#{user.th.role}">Роль</dt>
+                        <dd class="col-sm-8"><span class="badge bg-secondary" th:text="${user.role()}">CANDIDATE</span></dd>
+                    </dl>
+
+                    <form th:action="@{/admin/users/{id}/edit(id=${user.id()})}"
+                          th:object="${editForm}"
+                          method="post"
+                          novalidate>
+                        <div class="mb-3">
+                            <label for="fullName" class="form-label fw-semibold" th:text="#{user.form.fullName}">Повне ім'я *</label>
+                            <input id="fullName" type="text" th:field="*{fullName}" class="form-control"
+                                   th:errorclass="is-invalid" required>
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="telegramChatId" class="form-label fw-semibold" th:text="#{user.form.telegramChatId}">Telegram Chat ID</label>
+                            <input id="telegramChatId" type="text" th:field="*{telegramChatId}" class="form-control"
+                                   th:errorclass="is-invalid">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('telegramChatId')}" th:errors="*{telegramChatId}"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <a th:href="@{/admin/users}" class="btn btn-outline-secondary" th:text="#{user.btn.back}">Назад</a>
+                            <button type="submit" class="btn btn-primary" th:text="#{user.form.submitEdit}">Зберегти</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

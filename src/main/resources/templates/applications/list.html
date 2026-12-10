@@ -55,15 +55,15 @@
                         </td>
                         <td th:text="${app.phone != null && !app.phone.isBlank() ? app.phone : '—'}">+380501234567</td>
                         <td>
-                            <a th:if="${app.resumeUrl != null}"
-                               th:href="${app.resumeUrl}"
+                            <a th:if="${resumeHrefs != null and resumeHrefs.containsKey(app.id)}"
+                               th:href="${resumeHrefs.get(app.id)}"
                                target="_blank"
                                rel="noopener noreferrer"
                                class="btn btn-sm btn-outline-primary"
                                th:text="#{application.btn.viewResume}">
                                 Переглянути
                             </a>
-                            <span th:unless="${app.resumeUrl != null}" class="text-muted">—</span>
+                            <span th:unless="${resumeHrefs != null and resumeHrefs.containsKey(app.id)}" class="text-muted">—</span>
                         </td>
                         <td class="text-center">
                             <span th:if="${app.matchingScore != null}"

@@ -56,13 +56,13 @@
 
                         <dt class="col-sm-5 text-muted" th:text="#{application.detail.resume}">Резюме</dt>
                         <dd class="col-sm-7">
-                            <a th:if="${app.resumeUrl != null}"
-                               th:href="${app.resumeUrl}"
+                            <a th:if="${resumeHref != null}"
+                               th:href="${resumeHref}"
                                target="_blank"
                                rel="noopener noreferrer"
                                class="btn btn-sm btn-outline-primary"
                                th:text="#{application.btn.viewResume}">Переглянути</a>
-                            <span th:unless="${app.resumeUrl != null}" class="text-muted">—</span>
+                            <span th:unless="${resumeHref != null}" class="text-muted">—</span>
                         </dd>
 
                         <dt class="col-sm-5 text-muted" th:text="#{application.detail.aiScore}">AI Оцінка</dt>
@@ -146,8 +146,91 @@
             </div>
         </div>
 
-        <!-- Aggregated Evaluation + Feedbacks -->
+        <!-- AI Screening Report + Aggregated Evaluation + Feedbacks -->
         <div class="col-lg-7">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span th:text="#{application.detail.screeningHeading}">Звіт AI-скринінгу</span>
+                    <form th:if="${canRunScreening}"
+                          sec:authorize="hasAnyRole('ADMIN', 'RECRUITER')"
+                          th:action="@{/assessments/applications/{id}/retry(id=${app.id})}"
+                          method="post"
+                          class="m-0">
+                        <input type="hidden" name="redirectTo" value="application">
+                        <button type="submit"
+                                class="btn btn-sm btn-outline-primary"
+                                th:text="${screeningReport != null} ? #{application.detail.retryScreening} : #{application.detail.runScreening}">
+                            Запустити AI-скринінг
+                        </button>
+                    </form>
+                </div>
+                <div class="card-body">
+                    <div th:if="${screeningReport == null}" class="text-muted small mb-0"
+                         th:text="#{application.detail.screeningEmpty}">
+                        AI-скринінг ще не виконувався для цієї заявки.
+                    </div>
+                    <div th:if="${screeningReport != null}">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <span class="badge"
+                                  th:classappend="${screeningReport.status() == 'COMPLETED'} ? 'bg-success' : (${screeningReport.status() == 'FALLBACK'} ? 'bg-warning text-dark' : 'bg-danger')"
+                                  th:text="${screeningReport.status()}">COMPLETED</span>
+                            <span th:if="${screeningReport.matchingScore() != null}"
+                                  class="badge rounded-pill"
+                                  th:classappend="${screeningReport.matchingScore() >= 80} ? 'bg-success' : (${screeningReport.matchingScore() >= 60} ? 'bg-warning text-dark' : 'bg-secondary')"
+                                  th:text="${screeningReport.matchingScore()} + '%'">85%</span>
+                            <span th:if="${screeningReport.passed() != null}"
+                                  class="badge"
+                                  th:classappend="${screeningReport.passed()} ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'"
+                                  th:text="${screeningReport.passed()} ? #{application.detail.screeningPassed} : #{application.detail.screeningFailed}">
+                                Пройдено
+                            </span>
+                            <small th:if="${screeningReport.evaluatedAt() != null}" class="text-muted ms-auto"
+                                   th:text="${#temporals.format(screeningReport.evaluatedAt(), 'dd.MM.yyyy HH:mm')}">01.12.2026</small>
+                        </div>
+
+                        <div th:if="${screeningReport.errorMessage() != null and !screeningReport.errorMessage().isBlank()}"
+                             class="alert alert-warning small py-2 mb-3"
+                             th:text="${screeningReport.errorMessage()}">
+                            Error message
+                        </div>
+
+                        <p th:if="${screeningReport.summary() != null and !screeningReport.summary().isBlank()}"
+                           class="mb-3"
+                           th:text="${screeningReport.summary()}">
+                            AI summary
+                        </p>
+
+                        <div class="row g-3">
+                            <div class="col-md-6" th:if="${!#lists.isEmpty(screeningReport.strengths())}">
+                                <h6 class="small fw-semibold text-success mb-2" th:text="#{application.detail.screeningStrengths}">
+                                    Сильні сторони
+                                </h6>
+                                <ul class="small mb-0 ps-3">
+                                    <li th:each="item : ${screeningReport.strengths()}" th:text="${item}">Java</li>
+                                </ul>
+                            </div>
+                            <div class="col-md-6" th:if="${!#lists.isEmpty(screeningReport.weaknesses())}">
+                                <h6 class="small fw-semibold text-warning-emphasis mb-2" th:text="#{application.detail.screeningWeaknesses}">
+                                    Слабкі сторони / ризики
+                                </h6>
+                                <ul class="small mb-0 ps-3">
+                                    <li th:each="item : ${screeningReport.weaknesses()}" th:text="${item}">K8s</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div th:if="${!#lists.isEmpty(screeningReport.suggestedQuestions())}" class="mt-3 pt-3 border-top">
+                            <h6 class="small fw-semibold text-primary mb-2" th:text="#{application.detail.screeningQuestions}">
+                                Рекомендовані питання для співбесіди
+                            </h6>
+                            <ol class="small mb-0 ps-3">
+                                <li th:each="q : ${screeningReport.suggestedQuestions()}" th:text="${q}">Question</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-header bg-white fw-semibold" th:text="#{application.detail.evaluationHeading}">
                     Агрегована оцінка інтерв'юерів

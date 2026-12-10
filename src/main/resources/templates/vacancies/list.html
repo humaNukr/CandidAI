@@ -97,7 +97,7 @@
                 <tr th:each="vac, stat : ${vacancies}">
                     <td th:text="${stat.count + (vacancies.number * vacancies.size)}">1</td>
                     <td>
-                        <strong th:text="${vac.title}">Senior Java Engineer</strong>
+                        <a th:href="@{/vacancies/{id}(id=${vac.id})}" class="text-decoration-none fw-bold" th:text="${vac.title}">Senior Java Engineer</a>
                         <div class="small text-muted" th:text="${vac.specialization} + ' • ' + ${vac.seniorityLevel}">Backend • Senior</div>
                     </td>
                     <td><span class="badge bg-light text-dark border" th:text="${vac.category}">ENGINEERING</span></td>
@@ -119,6 +119,10 @@
                     </td>
                     <td class="text-end">
                         <div class="d-flex justify-content-end gap-1">
+                            <a th:href="@{/vacancies/{id}(id=${vac.id})}"
+                               class="btn btn-sm btn-outline-secondary"
+                               th:id="'btn-details-' + ${vac.id}"
+                               th:text="#{vacancies.btn.details}">Деталі</a>
                             <th:block sec:authorize="isAnonymous() or hasRole('CANDIDATE')">
                                 <a th:if="${appliedVacancies != null and appliedVacancies.containsKey(vac.id)}"
                                    th:href="@{/vacancies/{id}/apply(id=${vac.id})}"

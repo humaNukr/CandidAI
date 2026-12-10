@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(${vacancy.title} + ' - CandidAI')}"></head>
+<body class="bg-light">
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="container pb-5">
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${successMessage}">Статус оновлено</span>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <span th:text="${errorMessage}">Помилка</span>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-light text-dark border" th:text="${vacancy.category}">ENGINEERING</span>
+                <span class="badge"
+                      th:classappend="${vacancy.status.name() == 'OPEN'} ? 'bg-success' : (${vacancy.status.name() == 'PAUSED'} ? 'bg-warning text-dark' : 'bg-secondary')"
+                      th:text="${vacancy.status}">OPEN</span>
+            </div>
+            <h2 class="fw-bold mb-1" th:text="${vacancy.title}">Senior Java Engineer</h2>
+            <p class="text-muted mb-0" th:text="${vacancy.specialization} + ' • ' + ${vacancy.seniorityLevel}">Backend • Senior</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <th:block sec:authorize="isAnonymous() or hasRole('CANDIDATE')">
+                <a th:if="${appliedStatus != null}"
+                   th:href="@{/vacancies/{id}/apply(id=${vacancy.id})}"
+                   class="btn btn-outline-primary"
+                   th:id="'btn-applied-' + ${vacancy.id}">
+                    <span class="badge bg-primary me-1" th:text="${appliedStatus}">APPLIED</span>
+                    <span th:text="#{vacancies.btn.editApplication}">Редагувати</span>
+                </a>
+                <a th:if="${appliedStatus == null and vacancy.status.name() == 'OPEN'}"
+                   th:href="@{/vacancies/{id}/apply(id=${vacancy.id})}"
+                   class="btn btn-success"
+                   th:id="'btn-apply-' + ${vacancy.id}"
+                   th:text="#{vacancies.btn.apply}">Подати заявку</a>
+            </th:block>
+            <a sec:authorize="hasAnyRole('TECH_LEAD', 'RECRUITER', 'ADMIN')"
+               th:href="@{/vacancies/{id}/applications(id=${vacancy.id})}"
+               class="btn btn-info text-white"
+               th:text="#{vacancies.btn.applications}">Заявки</a>
+            <a th:href="@{/vacancies}" class="btn btn-outline-secondary">
+                &larr; <span th:text="#{application.btn.backToVacancies}">До списку вакансій</span>
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold" th:text="#{vacancies.detail.descriptionHeading}">
+                    Опис вакансії
+                </div>
+                <div class="card-body">
+                    <p class="mb-0 pre-line" th:text="${vacancy.description}">Job description</p>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-semibold" th:text="#{vacancies.detail.skillsHeading}">
+                    Вимоги та навички
+                </div>
+                <div class="card-body">
+                    <h6 class="small fw-semibold text-muted mb-2" th:text="#{vacancies.detail.requiredSkills}">
+                        Обов'язкові навички
+                    </h6>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span th:if="${#lists.isEmpty(vacancy.requiredSkills)}" class="text-muted">—</span>
+                        <span th:each="skill : ${vacancy.requiredSkills}"
+                              class="badge bg-primary-subtle text-primary border border-primary-subtle"
+                              th:text="${skill}">Java</span>
+                    </div>
+
+                    <h6 class="small fw-semibold text-muted mb-2" th:text="#{vacancies.detail.preferredSkills}">
+                        Бажані навички
+                    </h6>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span th:if="${#lists.isEmpty(vacancy.preferredSkills)}" class="text-muted">—</span>
+                        <span th:each="skill : ${vacancy.preferredSkills}"
+                              class="badge bg-light text-dark border"
+                              th:text="${skill}">Docker</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold" th:text="#{vacancies.detail.summaryHeading}">
+                    Умови та деталі
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0 small">
+                        <dt class="col-5 text-muted" th:text="#{vacancies.th.experience}">Досвід</dt>
+                        <dd class="col-7 fw-semibold"
+                            th:text="${vacancy.minYearsOfExperience} + ' ' + #{vacancies.years}">3 р.</dd>
+
+                        <dt class="col-5 text-muted" th:text="#{vacancies.th.english}">Англійська</dt>
+                        <dd class="col-7" th:text="${vacancy.minEnglishLevel}">B2</dd>
+
+                        <dt class="col-5 text-muted" th:text="#{vacancies.th.salary}">Зарплата</dt>
+                        <dd class="col-7 fw-semibold text-primary">
+                            <span th:if="${vacancy.salaryMin != null and vacancy.salaryMax != null}"
+                                  th:text="${vacancy.salaryMin} + ' - ' + ${vacancy.salaryMax} + ' ' + ${vacancy.currency}">4000 - 6000 USD</span>
+                            <span th:if="${vacancy.salaryMin != null and vacancy.salaryMax == null}"
+                                  th:text="#{vacancies.salary.from} + ' ' + ${vacancy.salaryMin} + ' ' + ${vacancy.currency}">від 4000 USD</span>
+                            <span th:if="${vacancy.salaryMin == null and vacancy.salaryMax != null}"
+                                  th:text="#{vacancies.salary.to} + ' ' + ${vacancy.salaryMax} + ' ' + ${vacancy.currency}">до 6000 USD</span>
+                            <span th:if="${vacancy.salaryMin == null and vacancy.salaryMax == null}" class="text-muted">—</span>
+                        </dd>
+
+                        <dt class="col-5 text-muted" th:text="#{vacancies.detail.employmentType}">Зайнятість</dt>
+                        <dd class="col-7" th:text="${vacancy.employmentType}">FULL_TIME</dd>
+
+                        <dt class="col-5 text-muted" th:text="#{vacancies.detail.locationType}">Формат</dt>
+                        <dd class="col-7" th:text="${vacancy.locationType}">REMOTE</dd>
+
+                        <dt class="col-5 text-muted" th:text="#{vacancies.detail.location}">Локація</dt>
+                        <dd class="col-7"
+                            th:text="${vacancy.location != null and !vacancy.location.isBlank() ? vacancy.location : '—'}">Kyiv</dd>
+
+                        <dt class="col-5 text-muted" th:text="#{vacancies.detail.publishedAt}">Опубліковано</dt>
+                        <dd class="col-7"
+                            th:text="${vacancy.publishedAt != null ? #temporals.format(vacancy.publishedAt, 'dd.MM.yyyy HH:mm') : '—'}">—</dd>
+
+                        <dt class="col-5 text-muted mb-0" th:text="#{vacancies.detail.expiresAt}">Актуальна до</dt>
+                        <dd class="col-7 mb-0"
+                            th:text="${vacancy.expiresAt != null ? #temporals.format(vacancy.expiresAt, 'dd.MM.yyyy HH:mm') : '—'}">—</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-4" sec:authorize="hasAnyRole('RECRUITER', 'ADMIN')">
+                <div class="card-header bg-white fw-semibold" th:text="#{vacancies.detail.statusManagement}">
+                    Керування статусом
+                </div>
+                <div class="card-body">
+                    <div th:if="${#lists.isEmpty(availableStatuses)}" class="alert alert-secondary small mb-0"
+                         th:text="#{vacancies.detail.terminalStatus(${vacancy.status})}">
+                        Вакансія перебуває у фінальному статусі.
+                    </div>
+                    <form th:unless="${#lists.isEmpty(availableStatuses)}"
+                          th:action="@{/vacancies/{id}/status(id=${vacancy.id})}"
+                          method="post">
+                        <div class="mb-3">
+                            <label for="vacancyStatusSelect" class="form-label small fw-semibold"
+                                   th:text="#{vacancies.detail.targetStatus}">Новий статус</label>
+                            <select id="vacancyStatusSelect" name="status" class="form-select">
+                                <option th:each="st : ${availableStatuses}"
+                                        th:value="${st}"
+                                        th:text="${st}">OPEN</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100"
+                                th:text="#{vacancies.detail.updateStatusBtn}">
+                            Змінити статус
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card border-danger-subtle shadow-sm" sec:authorize="hasRole('ADMIN')">
+                <div class="card-header bg-white text-danger fw-semibold" th:text="#{vacancies.detail.dangerZone}">
+                    Видалення вакансії
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-3" th:text="#{vacancies.detail.deleteHint}">
+                        Вакансія буде прихована з усіх списків (soft delete).
+                    </p>
+                    <form th:action="@{/vacancies/{id}/delete(id=${vacancy.id})}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-outline-danger w-100"
+                                th:text="#{vacancies.btn.delete}">
+                            Видалити вакансію
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

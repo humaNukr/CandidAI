@@ -1,6 +1,7 @@
 package ua.edu.ukma.candidai.recruitment.web;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
+import ua.edu.ukma.candidai.common.assessment.ScreeningReportView;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.model.InterviewDecision;
 import ua.edu.ukma.candidai.recruitment.dto.request.SubmitInterviewFeedbackRequest;
@@ -181,6 +182,7 @@ public final class RecruitmentWebTestResources {
     public static ApplicationReviewView anApplicationReviewView(
             ApplicationResponse app,
             VacancyDetails vacancy,
+            ScreeningReportView screeningReport,
             List<InterviewFeedbackResponse> feedbacks,
             EvaluationResult evaluation,
             UserNotificationProfile candidateProfile,
@@ -192,6 +194,8 @@ public final class RecruitmentWebTestResources {
                 app,
                 vacancy,
                 vacancy != null ? vacancy.title() : "Вакансія",
+                ApplyWebFacade.resolveResumeHref(app),
+                screeningReport,
                 feedbacks,
                 evaluation,
                 candidateProfile,
@@ -200,6 +204,7 @@ public final class RecruitmentWebTestResources {
                 List.of(InterviewDecision.values()),
                 app.status() == ApplicationStatus.INTERVIEW,
                 app.status() == ApplicationStatus.SCREENING || app.status() == ApplicationStatus.INTERVIEW,
+                app.status() != ApplicationStatus.HIRED,
                 UpdateApplicationStatusForm.forStatus(defaultTargetStatus),
                 SubmitInterviewFeedbackForm.withInterviewer(defaultInterviewerName)
         );

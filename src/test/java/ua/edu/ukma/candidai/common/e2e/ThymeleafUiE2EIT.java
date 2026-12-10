@@ -90,7 +90,7 @@ class ThymeleafUiE2EIT extends BrowserTestSupport {
                 "Oksana Kovalenko",
                 "candidate@candidai.com",
                 "+380509876543",
-                "https://storage.candidai.ukma.edu.ua/cv/oksana.pdf"
+                "oksana.pdf"
         );
         applyPage.submit();
 
