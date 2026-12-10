@@ -11,15 +11,20 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
 import ua.edu.ukma.candidai.company.dto.request.CreateCompanyRequest;
+import ua.edu.ukma.candidai.company.dto.request.UpdateCompanyRequest;
+import ua.edu.ukma.candidai.company.dto.response.CompanyResponse;
 import ua.edu.ukma.candidai.company.service.CompanyService;
 
 import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
 
 @Slf4j
 @Controller
@@ -29,6 +34,7 @@ public class CompanyWebController {
 
     private static final String REDIRECT_COMPANIES = "redirect:/companies";
     private static final String VIEW_LIST = "companies/list";
+    private static final String VIEW_EDIT = "companies/edit";
     private static final String FLASH_SUCCESS = "successMessage";
     private static final String FLASH_ERROR = "errorMessage";
 
@@ -63,6 +69,56 @@ public class CompanyWebController {
 
         companyService.createCompany(companyForm);
         return redirectSuccess(redirectAttributes, "company.msg.created", "Company created successfully.", locale);
+    }
+
+    @GetMapping("/{id}/edit")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String showEditForm(@PathVariable UUID id, Model model) {
+        CompanyResponse company = companyService.getCompanyById(id);
+        model.addAttribute("company", company);
+        if (!model.containsAttribute("editForm")) {
+            model.addAttribute("editForm", new UpdateCompanyRequest(
+                    company.name(),
+                    Objects.requireNonNullElse(company.description(), ""),
+                    Objects.requireNonNullElse(company.logoUrl(), ""),
+                    Objects.requireNonNullElse(company.contactEmail(), "")
+            ));
+        }
+        return VIEW_EDIT;
+    }
+
+    @PostMapping("/{id}/edit")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String updateCompany(
+            @PathVariable UUID id,
+            @Valid @ModelAttribute("editForm") UpdateCompanyRequest editForm,
+            BindingResult bindingResult,
+            RedirectAttributes redirectAttributes,
+            Model model,
+            Locale locale) {
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("company", companyService.getCompanyById(id));
+            return VIEW_EDIT;
+        }
+        try {
+            companyService.updateCompany(id, editForm);
+            return redirectSuccess(redirectAttributes, "company.msg.updated", "Company updated successfully.", locale);
+        } catch (DuplicateResourceException ex) {
+            // Keep edited form values on the edit page and attach the duplicate conflict to the name field.
+            bindingResult.rejectValue("name", "company.name.duplicate", ex.getMessage());
+            model.addAttribute("company", companyService.getCompanyById(id));
+            return VIEW_EDIT;
+        }
+    }
+
+    @PostMapping("/{id}/delete")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String deleteCompany(
+            @PathVariable UUID id,
+            RedirectAttributes redirectAttributes,
+            Locale locale) {
+        companyService.deleteCompany(id);
+        return redirectSuccess(redirectAttributes, "company.msg.deleted", "Company deleted successfully.", locale);
     }
 
     // Convert duplicate name conflict into a flash error and redirect to keep the list page clean.

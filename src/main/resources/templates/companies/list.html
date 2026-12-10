@@ -71,16 +71,28 @@
                 <th th:text="#{company.th.name}">Назва</th>
                 <th th:text="#{company.th.contactEmail}">Контактний email</th>
                 <th th:text="#{company.th.logo}">Логотип</th>
+                <th sec:authorize="hasRole('ADMIN')" class="text-end" th:text="#{company.th.actions}">Дії</th>
             </tr>
             </thead>
             <tbody>
             <tr th:if="${#lists.isEmpty(companies)}">
-                <td colspan="3" class="text-center text-muted py-4" th:text="#{company.list.empty}">Компаній не знайдено.</td>
+                <td colspan="4" class="text-center text-muted py-4" th:text="#{company.list.empty}">Компаній не знайдено.</td>
             </tr>
             <tr th:each="company : ${companies}">
                 <td th:text="${company.name()}">Company</td>
                 <td th:text="${company.contactEmail()}">hr@example.com</td>
                 <td th:text="${company.logoUrl()}">https://...</td>
+                <td sec:authorize="hasRole('ADMIN')" class="text-end">
+                    <div class="d-inline-flex gap-1">
+                        <a th:href="@{/companies/{id}/edit(id=${company.id()})}"
+                           class="btn btn-sm btn-outline-primary"
+                           th:text="#{company.btn.edit}">Редагувати</a>
+                        <form th:action="@{/companies/{id}/delete(id=${company.id()})}" method="post" class="m-0">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                    th:text="#{company.btn.delete}">Видалити</button>
+                        </form>
+                    </div>
+                </td>
             </tr>
             </tbody>
         </table>

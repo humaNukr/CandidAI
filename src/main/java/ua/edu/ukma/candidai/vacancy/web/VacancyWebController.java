@@ -23,8 +23,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.common.candidate.CandidateApplicationLookup;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
+import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
 import ua.edu.ukma.candidai.user.UserApi;
 import ua.edu.ukma.candidai.user.UserNotificationProfile;
+import ua.edu.ukma.candidai.vacancy.dto.request.UpdateVacancyStatusRequest;
 import ua.edu.ukma.candidai.vacancy.dto.response.VacancyResponse;
 import ua.edu.ukma.candidai.vacancy.model.EmploymentType;
 import ua.edu.ukma.candidai.vacancy.model.EnglishLevel;
@@ -36,6 +38,8 @@ import ua.edu.ukma.candidai.vacancy.service.VacancyVisibility;
 import ua.edu.ukma.candidai.vacancy.web.dto.CreateVacancyForm;
 import ua.edu.ukma.candidai.vacancy.web.model.VacancyView;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -47,6 +51,8 @@ import java.util.UUID;
 public class VacancyWebController {
 
     private static final String CREATE_FORM_VIEW = "vacancies/create-form";
+    private static final String DETAIL_VIEW = "vacancies/detail";
+    private static final String REDIRECT_VACANCIES = "redirect:/vacancies";
 
     private final VacancyService vacancyService;
     private final UserApi userApi;
@@ -94,11 +100,73 @@ public class VacancyWebController {
     }
 
     @GetMapping("/{id}")
-    public String showVacancy(@PathVariable UUID id, Authentication authentication) {
+    public String showVacancy(@PathVariable UUID id, Model model, Authentication authentication) {
         // Invalid UUID syntax is mapped to 404 by WebExceptionAdvice before entering the controller;
         // missing or non-OPEN vacancies (for non-staff callers) are also hidden behind 404.
-        VacancyVisibility.requireVisibleVacancy(vacancyService.getVacancyById(id), id, authentication);
-        return "redirect:/vacancies";
+        VacancyResponse vacancy = VacancyVisibility.requireVisibleVacancy(
+                vacancyService.getVacancyById(id), id, authentication
+        );
+        // List only real FSM transitions (exclude current status so the dropdown shows actionable targets).
+        List<VacancyStatus> availableStatuses = Arrays.stream(VacancyStatus.values())
+                .filter(target -> target != vacancy.status() && vacancy.status().canTransitionTo(target))
+                .toList();
+
+        String appliedStatus = resolveAppliedVacancies(authentication).get(id);
+        model.addAttribute("vacancy", vacancy);
+        model.addAttribute("availableStatuses", availableStatuses);
+        model.addAttribute("appliedStatus", appliedStatus);
+        return DETAIL_VIEW;
+    }
+
+    @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
+    @PostMapping("/{id}/status")
+    public String updateVacancyStatus(
+            @PathVariable UUID id,
+            @RequestParam VacancyStatus status,
+            RedirectAttributes redirectAttributes,
+            Locale locale
+    ) {
+        try {
+            vacancyService.updateVacancyStatus(id, new UpdateVacancyStatusRequest(status));
+            String successMessage = messageSource.getMessage(
+                    "vacancies.flash.statusUpdated",
+                    new Object[]{status},
+                    "Vacancy status updated to " + status,
+                    locale
+            );
+            redirectAttributes.addFlashAttribute("successMessage", successMessage);
+        } catch (InvalidStateTransitionException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return REDIRECT_VACANCIES + "/" + id;
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{id}/delete")
+    public String deleteVacancy(
+            @PathVariable UUID id,
+            RedirectAttributes redirectAttributes,
+            Locale locale
+    ) {
+        vacancyService.deleteVacancy(id);
+        String successMessage = messageSource.getMessage(
+                "vacancies.flash.deleted",
+                null,
+                "Vacancy deleted successfully!",
+                locale
+        );
+        redirectAttributes.addFlashAttribute("successMessage", successMessage);
+        return REDIRECT_VACANCIES;
+    }
+
+    private Map<UUID, String> resolveAppliedVacancies(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return Map.of();
+        }
+        return userApi.getUserNotificationProfileByEmail(authentication.getName())
+                .flatMap(profile -> candidateApplicationLookup
+                        .map(lookup -> lookup.findAppliedVacancyStatusesByCandidateId(profile.userId())))
+                .orElse(Map.of());
     }
 
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")

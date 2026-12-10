@@ -12,6 +12,7 @@ import ua.edu.ukma.candidai.common.config.MethodSecurityConfiguration;
 import ua.edu.ukma.candidai.common.config.TestSecurityConfiguration;
 import ua.edu.ukma.candidai.common.exception.DuplicateResourceException;
 import ua.edu.ukma.candidai.common.exception.WebExceptionAdvice;
+import ua.edu.ukma.candidai.company.dto.request.UpdateCompanyRequest;
 import ua.edu.ukma.candidai.company.service.CompanyService;
 
 import java.util.List;
@@ -129,5 +130,59 @@ class CompanyWebControllerTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(companyService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("GET /companies/{id}/edit - should render edit form for ADMIN")
+    void givenAdminRole_showEditForm_shouldRenderEditForm() throws Exception {
+        when(companyService.getCompanyById(DEFAULT_COMPANY_ID)).thenReturn(sampleCompanyResponse());
+
+        mockMvc.perform(get(COMPANIES_URL + "/" + DEFAULT_COMPANY_ID + "/edit"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("companies/edit"))
+                .andExpect(model().attributeExists("company", "editForm"));
+    }
+
+    @Test
+    @WithMockUser(roles = "RECRUITER")
+    @DisplayName("GET /companies/{id}/edit - should forbid RECRUITER with 403")
+    void givenRecruiterRole_showEditForm_shouldReturnForbidden() throws Exception {
+        mockMvc.perform(get(COMPANIES_URL + "/" + DEFAULT_COMPANY_ID + "/edit"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("POST /companies/{id}/edit - valid form updates company and redirects")
+    void givenValidEditForm_updateCompany_shouldUpdateAndRedirect() throws Exception {
+        UpdateCompanyRequest expected = new UpdateCompanyRequest(
+                DEFAULT_NAME, DEFAULT_DESCRIPTION, DEFAULT_LOGO_URL, DEFAULT_CONTACT_EMAIL
+        );
+        when(companyService.updateCompany(DEFAULT_COMPANY_ID, expected)).thenReturn(sampleCompanyResponse());
+
+        mockMvc.perform(post(COMPANIES_URL + "/" + DEFAULT_COMPANY_ID + "/edit")
+                        .param("name", DEFAULT_NAME)
+                        .param("description", DEFAULT_DESCRIPTION)
+                        .param("logoUrl", DEFAULT_LOGO_URL)
+                        .param("contactEmail", DEFAULT_CONTACT_EMAIL)
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(COMPANIES_URL))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        verify(companyService).updateCompany(DEFAULT_COMPANY_ID, expected);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("POST /companies/{id}/delete - ADMIN deletes company and redirects")
+    void givenAdminRole_deleteCompany_shouldDeleteAndRedirect() throws Exception {
+        mockMvc.perform(post(COMPANIES_URL + "/" + DEFAULT_COMPANY_ID + "/delete").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(COMPANIES_URL))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        verify(companyService).deleteCompany(DEFAULT_COMPANY_ID);
     }
 }

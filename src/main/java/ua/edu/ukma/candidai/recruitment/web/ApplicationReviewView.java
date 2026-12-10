@@ -1,5 +1,6 @@
 package ua.edu.ukma.candidai.recruitment.web;
 
+import ua.edu.ukma.candidai.common.assessment.ScreeningReportView;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.model.InterviewDecision;
 import ua.edu.ukma.candidai.recruitment.dto.response.ApplicationResponse;
@@ -16,6 +17,8 @@ public record ApplicationReviewView(
         ApplicationResponse app,
         VacancyDetails vacancy,
         String vacancyTitle,
+        String resumeHref,
+        ScreeningReportView screeningReport,
         List<InterviewFeedbackResponse> feedbacks,
         EvaluationResult evaluation,
         UserNotificationProfile candidateProfile,
@@ -24,6 +27,7 @@ public record ApplicationReviewView(
         List<InterviewDecision> decisions,
         boolean canSubmitFeedback,
         boolean canScheduleInterview,
+        boolean canRunScreening,
         UpdateApplicationStatusForm defaultStatusForm,
         SubmitInterviewFeedbackForm defaultFeedbackForm
 ) {

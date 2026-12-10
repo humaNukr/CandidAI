@@ -2,7 +2,13 @@ package ua.edu.ukma.candidai.recruitment.web;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.MessageSource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import ua.edu.ukma.candidai.common.assessment.ApplicationScreeningLookup;
+import ua.edu.ukma.candidai.common.assessment.ScreeningReportView;
+import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
+import ua.edu.ukma.candidai.common.storage.FileStorageService;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.response.ApplicationResponse;
 import ua.edu.ukma.candidai.recruitment.dto.response.InterviewFeedbackResponse;
@@ -25,16 +31,24 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ApplicationReviewFacade {
 
+    private static final MediaType DOCX_MEDIA_TYPE = MediaType.parseMediaType(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    );
+
     private final ApplicationService applicationService;
     private final VacancyApi vacancyApi;
     private final UserApi userApi;
     private final ApplicationReviewMapper reviewMapper;
     private final MessageSource messageSource;
+    private final FileStorageService fileStorageService;
+    // Optional lookup preserves Modulith boundaries and keeps unit tests decoupled from assessment.
+    private final Optional<ApplicationScreeningLookup> screeningLookup;
 
     public ApplicationReviewView loadReviewView(UUID applicationId, String reviewerEmail) {
         // Aggregate application, vacancy, evaluation, and user profiles from module APIs for the review page
         ApplicationResponse application = applicationService.getById(applicationId);
         VacancyDetails vacancy = vacancyApi.getVacancyDetails(application.vacancyId());
+        ScreeningReportView screeningReport = resolveScreeningReport(applicationId);
         List<InterviewFeedbackResponse> feedbacks = applicationService.getFeedbacks(applicationId);
         EvaluationResult evaluation = applicationService.evaluateCandidate(applicationId);
 
@@ -49,6 +63,7 @@ public class ApplicationReviewFacade {
         return reviewMapper.toReviewView(
                 application,
                 vacancy,
+                screeningReport,
                 feedbacks,
                 evaluation,
                 candidateProfile,
@@ -56,6 +71,21 @@ public class ApplicationReviewFacade {
                 defaultStatusForm,
                 defaultFeedbackForm
         );
+    }
+
+    public ResumeDownload loadResume(UUID applicationId) {
+        ApplicationResponse application = applicationService.getById(applicationId);
+        String resumeUrl = application.resumeUrl();
+        if (resumeUrl == null || resumeUrl.isBlank()) {
+            throw new ResourceNotFoundException("Resume not found for application: " + applicationId);
+        }
+        String storedFileName = extractStoredFileName(resumeUrl);
+        Resource resource = fileStorageService.loadFileAsResource(storedFileName);
+        MediaType mediaType = storedFileName.toLowerCase(Locale.ROOT).endsWith(".docx")
+                ? DOCX_MEDIA_TYPE
+                : MediaType.APPLICATION_PDF;
+        String displayFileName = ApplyWebFacade.extractDisplayFileName(storedFileName);
+        return new ResumeDownload(resource, mediaType, displayFileName != null ? displayFileName : storedFileName);
     }
 
     public void updateStatus(UUID applicationId, UpdateApplicationStatusForm form) {
@@ -73,6 +103,23 @@ public class ApplicationReviewFacade {
 
     public String resolveMessage(String code, String defaultMessage, Locale locale) {
         return messageSource.getMessage(code, null, defaultMessage, locale);
+    }
+
+    private ScreeningReportView resolveScreeningReport(UUID applicationId) {
+        if (screeningLookup == null) {
+            return null;
+        }
+        return screeningLookup.flatMap(lookup -> lookup.findLatestScreening(applicationId)).orElse(null);
+    }
+
+    private static String extractStoredFileName(String resumeUrl) {
+        String sanitized = resumeUrl.trim();
+        int queryIdx = sanitized.indexOf('?');
+        if (queryIdx >= 0) {
+            sanitized = sanitized.substring(0, queryIdx);
+        }
+        int lastSlash = sanitized.lastIndexOf('/');
+        return lastSlash >= 0 ? sanitized.substring(lastSlash + 1) : sanitized;
     }
 
     private List<ApplicationStatus> resolveAvailableStatuses(ApplicationStatus currentStatus) {
@@ -118,5 +165,8 @@ public class ApplicationReviewFacade {
 
     private SubmitInterviewFeedbackForm buildDefaultFeedbackForm(String reviewerEmail) {
         return SubmitInterviewFeedbackForm.withInterviewer(resolveInterviewerName(reviewerEmail));
+    }
+
+    public record ResumeDownload(Resource resource, MediaType mediaType, String fileName) {
     }
 }

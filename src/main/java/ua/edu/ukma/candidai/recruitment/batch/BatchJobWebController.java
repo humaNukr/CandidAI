@@ -3,17 +3,25 @@ package ua.edu.ukma.candidai.recruitment.batch;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import ua.edu.ukma.candidai.recruitment.batch.BatchJobService.ExportFile;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 @Slf4j
@@ -55,6 +63,21 @@ public class BatchJobWebController {
         );
         redirectAttributes.addFlashAttribute(FLASH_SUCCESS, successMsg);
         return REDIRECT_BATCH + "?executionId=" + execution.executionId();
+    }
+
+    @GetMapping("/executions/{executionId}/download")
+    public ResponseEntity<Resource> downloadExport(@PathVariable Long executionId) {
+        ExportFile exportFile = batchJobService.loadExportFile(executionId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename(exportFile.fileName(), StandardCharsets.UTF_8)
+                                .build()
+                                .toString()
+                )
+                .body(exportFile.resource());
     }
 
     // Surface BatchJobService launch failures as flash banners rather than generic 500 error pages

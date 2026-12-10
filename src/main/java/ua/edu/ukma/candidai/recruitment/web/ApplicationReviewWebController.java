@@ -4,6 +4,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,9 +21,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ua.edu.ukma.candidai.common.exception.InvalidStateTransitionException;
+import ua.edu.ukma.candidai.recruitment.web.ApplicationReviewFacade.ResumeDownload;
 import ua.edu.ukma.candidai.recruitment.web.dto.SubmitInterviewFeedbackForm;
 import ua.edu.ukma.candidai.recruitment.web.dto.UpdateApplicationStatusForm;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.Locale;
 import java.util.Map;
@@ -43,6 +49,23 @@ public class ApplicationReviewWebController {
     public String viewApplicationDetail(@PathVariable UUID id, Model model, Principal principal) {
         populateReviewModel(model, id, principal);
         return VIEW_DETAIL;
+    }
+
+    @GetMapping("/resume")
+    @PreAuthorize("hasAnyRole('TECH_LEAD', 'RECRUITER', 'ADMIN')")
+    public ResponseEntity<Resource> downloadResume(@PathVariable UUID id) {
+        ResumeDownload resume = reviewFacade.loadResume(id);
+        return ResponseEntity.ok()
+                .contentType(resume.mediaType())
+                // Serve inline over the session-authenticated web route so reviewers can preview PDFs/DOCX.
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline()
+                                .filename(resume.fileName(), StandardCharsets.UTF_8)
+                                .build()
+                                .toString()
+                )
+                .body(resume.resource());
     }
 
     @PostMapping("/status")
@@ -127,6 +150,8 @@ public class ApplicationReviewWebController {
         model.addAttribute("app", view.app());
         model.addAttribute("vacancy", view.vacancy());
         model.addAttribute("vacancyTitle", view.vacancyTitle());
+        model.addAttribute("resumeHref", view.resumeHref());
+        model.addAttribute("screeningReport", view.screeningReport());
         model.addAttribute("feedbacks", view.feedbacks());
         model.addAttribute("evaluation", view.evaluation());
         model.addAttribute("candidateProfile", view.candidateProfile());
@@ -135,6 +160,7 @@ public class ApplicationReviewWebController {
         model.addAttribute("decisions", view.decisions());
         model.addAttribute("canSubmitFeedback", view.canSubmitFeedback());
         model.addAttribute("canScheduleInterview", view.canScheduleInterview());
+        model.addAttribute("canRunScreening", view.canRunScreening());
         // Preserve user-submitted forms carrying BindingResult errors on validation re-renders
         if (!model.containsAttribute("statusForm")) {
             model.addAttribute("statusForm", view.defaultStatusForm());

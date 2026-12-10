@@ -2,6 +2,9 @@ package ua.edu.ukma.candidai.common.e2e.pages;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.FilePayload;
+
+import java.nio.charset.StandardCharsets;
 
 public class ApplyVacancyPage {
 
@@ -11,11 +14,15 @@ public class ApplyVacancyPage {
         this.page = page;
     }
 
-    public void fillForm(String candidateName, String email, String phone, String resumeUrl) {
+    public void fillForm(String candidateName, String email, String phone, String fileName) {
         page.getByLabel("Повне ім'я").fill(candidateName);
         page.getByLabel("Електронна пошта").fill(email);
         page.getByLabel("Номер телефону").fill(phone);
-        page.getByLabel("Посилання на резюме").fill(resumeUrl);
+        page.locator("#resumeFile").setInputFiles(new FilePayload(
+                fileName,
+                "application/pdf",
+                "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF".getBytes(StandardCharsets.UTF_8)
+        ));
     }
 
     public void submit() {

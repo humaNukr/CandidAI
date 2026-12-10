@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{user.admin.title})}">
+    <title>Керування користувачами - CandidAI</title>
+</head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0" th:text="#{user.admin.heading}">Керування користувачами</h1>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
+    <!-- Role Filter -->
+    <form th:action="@{/admin/users}" method="get" class="row g-2 mb-4 align-items-end">
+        <div class="col-md-4">
+            <label for="roleFilter" class="form-label small fw-semibold" th:text="#{user.filter.role}">Роль</label>
+            <select id="roleFilter" name="role" class="form-select">
+                <option value="" th:text="#{user.filter.allRoles}">Усі ролі</option>
+                <option th:each="r : ${roles}"
+                        th:value="${r}"
+                        th:text="${r}"
+                        th:selected="${r == selectedRole}">CANDIDATE</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-secondary w-100" th:text="#{user.filter.submit}">Фільтрувати</button>
+        </div>
+    </form>
+
+    <!-- Create User Form -->
+    <div class="card mb-4">
+        <div class="card-header fw-semibold" th:text="#{user.form.createHeading}">Створити користувача</div>
+        <div class="card-body">
+            <form th:action="@{/admin/users}" th:object="${createForm}" method="post" class="row g-3" novalidate>
+                <div class="col-md-4">
+                    <label for="fullName" class="form-label" th:text="#{user.form.fullName}">Повне ім'я *</label>
+                    <input id="fullName" type="text" th:field="*{fullName}" class="form-control"
+                           th:errorclass="is-invalid" required>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></div>
+                </div>
+                <div class="col-md-4">
+                    <label for="email" class="form-label" th:text="#{user.form.email}">Email *</label>
+                    <input id="email" type="email" th:field="*{email}" class="form-control"
+                           th:errorclass="is-invalid" required>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                </div>
+                <div class="col-md-4">
+                    <label for="password" class="form-label" th:text="#{user.form.password}">Пароль (мін. 8) *</label>
+                    <input id="password" type="password" th:field="*{password}" class="form-control"
+                           th:errorclass="is-invalid" required>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+                </div>
+                <div class="col-md-4">
+                    <label for="role" class="form-label" th:text="#{user.form.role}">Роль *</label>
+                    <select id="role" th:field="*{role}" class="form-select" th:errorclass="is-invalid">
+                        <option th:each="r : ${roles}" th:value="${r}" th:text="${r}">CANDIDATE</option>
+                    </select>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('role')}" th:errors="*{role}"></div>
+                </div>
+                <div class="col-md-4">
+                    <label for="telegramChatId" class="form-label" th:text="#{user.form.telegramChatId}">Telegram Chat ID</label>
+                    <input id="telegramChatId" type="text" th:field="*{telegramChatId}" class="form-control"
+                           th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('telegramChatId')}" th:errors="*{telegramChatId}"></div>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100" th:text="#{user.form.submitCreate}">Створити користувача</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-striped align-middle mb-0">
+                <thead>
+                <tr>
+                    <th th:text="#{user.th.fullName}">Ім'я</th>
+                    <th th:text="#{user.th.email}">Email</th>
+                    <th th:text="#{user.th.role}">Роль</th>
+                    <th th:text="#{user.th.telegram}">Telegram Chat ID</th>
+                    <th th:text="#{user.th.createdAt}">Створено</th>
+                    <th class="text-end" th:text="#{user.th.actions}">Дії</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(users)}">
+                    <td colspan="6" class="text-center text-muted py-4" th:text="#{user.list.empty}">Користувачів не знайдено.</td>
+                </tr>
+                <tr th:each="u : ${users}">
+                    <td class="fw-semibold" th:text="${u.fullName()}">Jane Doe</td>
+                    <td th:text="${u.email()}">jane@example.com</td>
+                    <td><span class="badge bg-secondary" th:text="${u.role()}">CANDIDATE</span></td>
+                    <td th:text="${u.telegramChatId() != null and !u.telegramChatId().isBlank() ? u.telegramChatId() : '—'}">—</td>
+                    <td class="small text-muted" th:text="${#temporals.format(u.createdAt(), 'dd.MM.yyyy HH:mm')}">05.10.2026</td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a th:href="@{/admin/users/{id}/edit(id=${u.id()})}"
+                               class="btn btn-sm btn-outline-primary"
+                               th:text="#{user.btn.edit}">Редагувати</a>
+                            <form th:if="${currentUserEmail == null or !#strings.equalsIgnoreCase(u.email(), currentUserEmail)}"
+                                  th:action="@{/admin/users/{id}/delete(id=${u.id()})}"
+                                  method="post"
+                                  class="m-0">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" th:text="#{user.btn.delete}">
+                                    Видалити
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

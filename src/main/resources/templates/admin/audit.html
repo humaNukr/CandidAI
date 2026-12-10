@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head(#{audit.admin.title})}">
+    <title>Журнал аудиту - CandidAI</title>
+</head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="container mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0" th:text="#{audit.admin.heading}">Журнал аудиту</h1>
+    </div>
+
+    <form th:action="@{/admin/audit}" method="get" class="row g-2 mb-4 align-items-end">
+        <div class="col-md-5">
+            <label for="actionFilter" class="form-label small fw-semibold" th:text="#{audit.filter.action}">Дія</label>
+            <input id="actionFilter" type="text" name="action" class="form-control"
+                   th:value="${selectedAction}"
+                   th:placeholder="#{audit.filter.actionPlaceholder}">
+        </div>
+        <div class="col-md-3">
+            <label for="successFilter" class="form-label small fw-semibold" th:text="#{audit.filter.status}">Результат</label>
+            <select id="successFilter" name="success" class="form-select">
+                <option value="" th:text="#{audit.filter.all}">Усі</option>
+                <option value="true" th:selected="${selectedSuccess != null and selectedSuccess}" th:text="#{audit.status.success}">SUCCESS</option>
+                <option value="false" th:selected="${selectedSuccess != null and !selectedSuccess}" th:text="#{audit.status.failed}">FAILED</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-secondary w-100" th:text="#{audit.filter.submit}">Фільтрувати</button>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-striped align-middle mb-0 small">
+                <thead>
+                <tr>
+                    <th th:text="#{audit.th.createdAt}">Час</th>
+                    <th th:text="#{audit.th.action}">Дія</th>
+                    <th th:text="#{audit.th.method}">Метод</th>
+                    <th th:text="#{audit.th.user}">Користувач</th>
+                    <th th:text="#{audit.th.status}">Результат</th>
+                    <th th:text="#{audit.th.duration}">Час (мс)</th>
+                    <th th:text="#{audit.th.traceId}">Trace ID</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${auditPage.empty}">
+                    <td colspan="7" class="text-center text-muted py-4" th:text="#{audit.list.empty}">Записів аудиту не знайдено.</td>
+                </tr>
+                <tr th:each="entry : ${auditPage.content}">
+                    <td class="text-nowrap" th:text="${#temporals.format(entry.createdAt(), 'dd.MM.yyyy HH:mm:ss')}">10.12.2026</td>
+                    <td class="fw-semibold" th:text="${entry.action()}">CREATE_VACANCY</td>
+                    <td>
+                        <div th:text="${entry.className()} + '.' + ${entry.methodName()}">Service.method</div>
+                        <div th:if="${entry.errorMessage() != null}" class="text-danger" th:text="${entry.errorMessage()}">Error</div>
+                    </td>
+                    <td>
+                        <div th:text="${entry.userEmail() != null ? entry.userEmail() : 'SYSTEM'}">admin@candidai.com</div>
+                        <div class="text-muted" th:text="${entry.userRole()}">ADMIN</div>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${entry.success()} ? 'bg-success' : 'bg-danger'"
+                              th:text="${entry.success()} ? #{audit.status.success} : #{audit.status.failed}">SUCCESS</span>
+                    </td>
+                    <td th:text="${entry.executionTimeMs()}">12</td>
+                    <td class="text-muted" th:text="${entry.traceId() != null ? entry.traceId() : '—'}">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:if="${auditPage.totalPages > 1}" class="d-flex justify-content-between align-items-center mt-3">
+        <span class="small text-muted"
+              th:text="#{vacancies.pagination.info(${auditPage.number + 1}, ${auditPage.totalPages}, ${auditPage.totalElements})}">
+            Сторінка 1 з 1
+        </span>
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item" th:classappend="${!auditPage.hasPrevious()} ? 'disabled'">
+                <a class="page-link"
+                   th:href="@{/admin/audit(page=${auditPage.number - 1},action=${selectedAction},success=${selectedSuccess})}">&laquo;</a>
+            </li>
+            <li class="page-item disabled">
+                <span class="page-link" th:text="${auditPage.number + 1}">1</span>
+            </li>
+            <li class="page-item" th:classappend="${!auditPage.hasNext()} ? 'disabled'">
+                <a class="page-link"
+                   th:href="@{/admin/audit(page=${auditPage.number + 1},action=${selectedAction},success=${selectedSuccess})}">&raquo;</a>
+            </li>
+        </ul>
+    </div>
+</main>
+</body>
+</html>
