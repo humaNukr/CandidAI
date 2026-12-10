@@ -25,6 +25,10 @@
                     <a class="nav-link" th:href="@{/interviews}" th:text="#{nav.interviews}">Співбесіди</a>
                 </li>
                 <li class="nav-item" sec:authorize="hasRole('CANDIDATE')">
+                    <a class="nav-link" th:href="@{/applications/my}" id="nav-my-applications"
+                       th:text="#{nav.myApplications}">Мої заявки</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasRole('CANDIDATE')">
                     <a class="nav-link" th:href="@{/interviews/my}" th:text="#{nav.myInterviews}">Мої співбесіди</a>
                 </li>
                 <li class="nav-item">

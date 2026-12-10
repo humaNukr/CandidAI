@@ -7,16 +7,19 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import ua.edu.ukma.candidai.common.exception.ResourceNotFoundException;
 import ua.edu.ukma.candidai.common.storage.FileStorageService;
 import ua.edu.ukma.candidai.recruitment.dto.model.ApplicationStatus;
 import ua.edu.ukma.candidai.recruitment.dto.request.ApplyForVacancyRequest;
 import ua.edu.ukma.candidai.recruitment.dto.response.ApplicationResponse;
 import ua.edu.ukma.candidai.recruitment.service.ApplicationService;
 import ua.edu.ukma.candidai.recruitment.web.ApplyWebFacade.ApplySubmission;
+import ua.edu.ukma.candidai.recruitment.web.ApplyWebFacade.CandidateApplicationView;
 import ua.edu.ukma.candidai.recruitment.web.dto.ApplyForm;
 import ua.edu.ukma.candidai.user.UserApi;
 import ua.edu.ukma.candidai.user.UserNotificationProfile;
 import ua.edu.ukma.candidai.vacancy.VacancyApi;
+import ua.edu.ukma.candidai.vacancy.VacancyDetails;
 
 import java.time.Instant;
 import java.util.List;
@@ -175,5 +178,54 @@ class ApplyWebFacadeTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("PDF and DOCX");
         verify(fileStorageService, never()).storeFile(any());
+    }
+
+    @Test
+    @DisplayName("loadMyApplications - should sort newest first and gracefully handle deleted vacancies")
+    void givenCandidateApplications_loadMyApplications_shouldSortDescAndHandleDeletedVacancy() {
+        givenCandidate();
+        UUID archivedVacancyId = UUID.fromString("00000000-0000-0000-0000-000000000099");
+        Instant olderTime = Instant.parse("2026-10-01T10:00:00Z");
+        Instant newerTime = Instant.parse("2026-10-02T10:00:00Z");
+        ApplicationResponse olderApp = new ApplicationResponse(
+                UUID.randomUUID(), archivedVacancyId, CANDIDATE_ID, "Jane Doe", EMAIL, "+380501234567",
+                ApplyWebFacade.STORAGE_URL_PREFIX + UUID_PREFIX + "old_cv.pdf",
+                ApplicationStatus.REJECTED, 55, "Not a match", olderTime, olderTime
+        );
+        ApplicationResponse newerApp = new ApplicationResponse(
+                APPLICATION_ID, VACANCY_ID, CANDIDATE_ID, "Jane Doe", EMAIL, "+380501234567",
+                ApplyWebFacade.STORAGE_URL_PREFIX + UUID_PREFIX + "new_cv.pdf",
+                ApplicationStatus.APPLIED, null, null, newerTime, newerTime
+        );
+        when(applicationService.getApplicationsByCandidate(CANDIDATE_ID)).thenReturn(List.of(olderApp, newerApp));
+        when(vacancyApi.getVacancyDetails(VACANCY_ID)).thenReturn(
+                new VacancyDetails(VACANCY_ID, "Senior Java Engineer", "Desc", List.of("Java"), List.of(), "Senior")
+        );
+        when(vacancyApi.isVacancyOpen(VACANCY_ID)).thenReturn(true);
+        when(vacancyApi.getVacancyDetails(archivedVacancyId)).thenThrow(new ResourceNotFoundException("Deleted"));
+
+        List<CandidateApplicationView> result = facade.loadMyApplications(EMAIL);
+
+        assertThat(result).containsExactly(
+                new CandidateApplicationView(
+                        APPLICATION_ID, VACANCY_ID, "Senior Java Engineer", true,
+                        ApplicationStatus.APPLIED, true, null, null, "new_cv.pdf", newerTime
+                ),
+                new CandidateApplicationView(
+                        olderApp.id(), archivedVacancyId, "", false,
+                        ApplicationStatus.REJECTED, false, 55, "Not a match", "old_cv.pdf", olderTime
+                )
+        );
+    }
+
+    @Test
+    @DisplayName("loadMyApplications - should return empty list when candidate profile is not found")
+    void givenMissingCandidate_loadMyApplications_shouldReturnEmptyList() {
+        when(userApi.getUserNotificationProfileByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        List<CandidateApplicationView> result = facade.loadMyApplications(EMAIL);
+
+        assertThat(result).isEmpty();
+        verify(applicationService, never()).getApplicationsByCandidate(any());
     }
 }

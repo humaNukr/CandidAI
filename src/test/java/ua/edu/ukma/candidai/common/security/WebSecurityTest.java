@@ -219,4 +219,20 @@ class WebSecurityTest {
         mockMvc.perform(get("/profile").session(authenticatedSession))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @DisplayName("GET /applications/my allows candidate role")
+    void getApplicationsMy_whenCandidateRole_shouldReturnOk() throws Exception {
+        mockMvc.perform(get("/applications/my")
+                        .with(user("candidate@candidai.com").roles("CANDIDATE")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("GET /applications/my rejects non-candidate roles with 403 Forbidden")
+    void getApplicationsMy_whenRecruiterRole_shouldReturnForbidden() throws Exception {
+        mockMvc.perform(get("/applications/my")
+                        .with(user("recruiter@candidai.com").roles("RECRUITER")))
+                .andExpect(status().isForbidden());
+    }
 }

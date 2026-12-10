@@ -582,4 +582,32 @@ class ApplicationWebControllerTest {
 
         verify(fileStorageService, never()).storeFile(any());
     }
+
+    @Test
+    @DisplayName("viewApplications - should filter applications by selected status when status param is provided")
+    @WithMockUser(username = "recruiter@candidai.com", roles = "RECRUITER")
+    void givenStatusFilter_viewApplications_shouldFilterApplicationsAndExposeStatusModel() throws Exception {
+        ApplicationResponse screeningApp = new ApplicationResponse(
+                UUID.randomUUID(), VACANCY_ID, CANDIDATE_ID, "Screened Candidate",
+                "screened@candidai.com", "+380501112233", RESUME_URL,
+                ApplicationStatus.SCREENING, 90, null, Instant.now(), Instant.now()
+        );
+        ApplicationResponse appliedApp = new ApplicationResponse(
+                UUID.randomUUID(), VACANCY_ID, UUID.randomUUID(), "Applied Candidate",
+                "applied@candidai.com", "+380504445566", RESUME_URL,
+                ApplicationStatus.APPLIED, null, null, Instant.now(), Instant.now()
+        );
+        when(vacancyApi.getVacancyDetails(VACANCY_ID)).thenReturn(
+                new VacancyDetails(VACANCY_ID, "Java Developer", "Description", List.of(), List.of(), "Senior")
+        );
+        when(applicationService.getApplicationsByVacancy(VACANCY_ID, true))
+                .thenReturn(List.of(screeningApp, appliedApp));
+
+        mockMvc.perform(get(APPLICATIONS_URL).param("status", "SCREENING"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("applications/list"))
+                .andExpect(model().attribute("selectedStatus", ApplicationStatus.SCREENING))
+                .andExpect(model().attribute("statuses", ApplicationStatus.values()))
+                .andExpect(model().attribute("applications", List.of(screeningApp)));
+    }
 }

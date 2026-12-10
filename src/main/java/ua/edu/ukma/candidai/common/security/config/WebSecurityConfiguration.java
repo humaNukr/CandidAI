@@ -42,6 +42,8 @@ public class WebSecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/", VACANCIES).permitAll()
                         .requestMatchers("/vacancies/*/apply").hasRole(CANDIDATE)
                         .requestMatchers("/vacancies/*/applications").hasAnyRole(TECH_LEAD, RECRUITER, ADMIN)
+                        // Listed before /applications/* so candidates can view their own applications list.
+                        .requestMatchers(HttpMethod.GET, "/applications/my").hasRole(CANDIDATE)
                         .requestMatchers(HttpMethod.GET, "/applications/*", "/applications/*/resume")
                             .hasAnyRole(TECH_LEAD, RECRUITER, ADMIN)
                         .requestMatchers(HttpMethod.POST, "/applications/*/feedbacks")
