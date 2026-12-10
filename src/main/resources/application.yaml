@@ -217,6 +217,10 @@ notification:
 # in ActuatorSecurityConfiguration); application-prod.yaml narrows exposure to health,info.
 # Health probes = /actuator/health/liveness|readiness; details are shown only to authorized ADMIN users.
 management:
+  # Exclude external SMTP reachability from /actuator/health so readiness probes don't return 503 when mail is off or unreachable.
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:

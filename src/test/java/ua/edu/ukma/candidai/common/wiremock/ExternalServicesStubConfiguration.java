@@ -47,6 +47,7 @@ public class ExternalServicesStubConfiguration {
             registry.add("notification.telegram.bot-token", () -> TELEGRAM_BOT_TOKEN);
             registry.add("notification.telegram.enabled", () -> "true");
             registry.add("notification.mail.enabled", () -> "false");
+            registry.add("management.health.mail.enabled", () -> "false");
         };
     }
 
