@@ -83,7 +83,7 @@
                         <p class="small text-muted mb-3" th:text="#{profile.telegram.instructions(${botUsername})}">
                             Натисніть кнопку нижче, відкрийте бота @candidaibot та натисніть Start, а потім оновіть сторінку.
                         </p>
-                        <div class="d-flex flex-wrap gap-2 mb-3">
+                        <div class="d-flex flex-wrap gap-2">
                             <a th:href="${telegramDeepLink}"
                                target="_blank"
                                rel="noopener noreferrer"
@@ -94,10 +94,6 @@
                                class="btn btn-outline-secondary"
                                id="btn-refresh-profile"
                                th:text="#{profile.telegram.refresh}">Оновити статус</a>
-                        </div>
-                        <div class="small text-muted">
-                            <span th:text="#{profile.telegram.fallbackCommand}">Або надішліть боту вручну:</span>
-                            <code th:text="'/start ' + ${profile.userId}">/start uuid</code>
                         </div>
                     </div>
                 </div>

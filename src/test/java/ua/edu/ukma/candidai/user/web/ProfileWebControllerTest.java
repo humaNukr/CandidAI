@@ -68,7 +68,8 @@ class ProfileWebControllerTest {
                 .andReturn();
 
         assertThat(result.getResponse().getContentAsString())
-                .contains(EXPECTED_DEEP_LINK);
+                .contains(EXPECTED_DEEP_LINK)
+                .doesNotContain("/start ");
     }
 
     @Test
